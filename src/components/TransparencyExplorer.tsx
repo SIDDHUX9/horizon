@@ -29,7 +29,7 @@ import { ExplorerTransaction, Loan, LendingPool, RepaymentEvent, LoanStatus } fr
 import { formatNight, formatBps } from '../services/formatters';
 import { LaceConnectedSession } from '../services/laceWallet';
 import { HorizonDeployer, DeploymentRecord, DeployStep } from '../services/horizonDeployer';
-import { MidnightLiveIndexer, type IndexerHealth } from '../services/midnightLiveIndexer';
+import { MidnightLiveIndexer, type ContractDeployDetails, type IndexerHealth } from '../services/midnightLiveIndexer';
 import { networkWireAuditor, type NetworkAuditEvent } from '../services/networkAudit';
 import { serializeRowsToCsv, triggerCsvDownload } from '../services/csvExport';
 import { RuntimeMode } from '../services/runtimeMode';
@@ -76,6 +76,7 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
   const [deployError, setDeployError] = useState<string | null>(null);
   const [isDeploying, setIsDeploying] = useState<boolean>(false);
   const [indexerHealth, setIndexerHealth] = useState<IndexerHealth | null>(null);
+  const [liveDeployDetails, setLiveDeployDetails] = useState<ContractDeployDetails | null>(null);
   const [wireEvents, setWireEvents] = useState<NetworkAuditEvent[]>(() =>
     networkWireAuditor.getEvents()
   );
@@ -107,8 +108,11 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
   useEffect(() => {
     const unsub = networkWireAuditor.subscribe(setWireEvents);
     void MidnightLiveIndexer.checkHealth().then(setIndexerHealth);
+    if (deploymentVerified && contractAddress) {
+      void MidnightLiveIndexer.getContractDeployDetails(contractAddress).then(setLiveDeployDetails);
+    }
     return unsub;
-  }, []);
+  }, [deploymentVerified, contractAddress]);
 
   useEffect(() => {
     if (!showDevDeployment) return;
@@ -281,6 +285,11 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
             <span className="text-[#11161a] font-bold break-all font-mono">
               {visibleContractAddress || 'None'}
             </span>
+            {liveDeployDetails?.blockHeight && (
+              <span className="text-[11px] font-mono text-emerald-700 shrink-0">
+                • Deployed Block #{liveDeployDetails.blockHeight}
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2.5 shrink-0">
             {visibleContractAddress && (
