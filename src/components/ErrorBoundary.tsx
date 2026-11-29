@@ -1,5 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
-import { AlertCircle, RotateCcw } from 'lucide-react';
+import { AlertCircle, RefreshCw, RotateCcw } from 'lucide-react';
 
 interface Props {
   children: ReactNode;
@@ -24,9 +24,22 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error('Uncaught error in Horizon Protocol view:', error, errorInfo);
   }
 
-  private handleReset = () => {
+  private handleRetry = () => {
+    this.setState({ hasError: false, error: null });
+  };
+
+  private handleScopedReset = () => {
     try {
-      localStorage.clear();
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('horizon')) {
+          keysToRemove.push(key);
+        }
+      }
+      for (const key of keysToRemove) {
+        localStorage.removeItem(key);
+      }
     } catch {}
     window.location.href = '/';
   };
@@ -41,7 +54,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="space-y-2">
             <h2 className="text-xl font-bold text-[#11161a]">View Encountered an Error</h2>
             <p className="text-xs text-[#525f6c] leading-relaxed">
-              A state deserialization error occurred while rendering this page. You can recover immediately by clearing cached browser state and reloading.
+              An unexpected rendering error occurred. You can retry the view first or clear only Horizon&apos;s cached local ledger state.
             </p>
           </div>
           {this.state.error && (
@@ -49,13 +62,20 @@ export class ErrorBoundary extends Component<Props, State> {
               {this.state.error.message}
             </div>
           )}
-          <div className="flex justify-center gap-3 pt-2">
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
             <button
-              onClick={this.handleReset}
+              onClick={this.handleRetry}
+              className="px-5 py-2.5 rounded-full border border-[#d5d5cf] bg-white hover:bg-[#f5f5f0] text-[#11161a] text-xs font-bold inline-flex items-center gap-2 transition shadow-xs cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry View</span>
+            </button>
+            <button
+              onClick={this.handleScopedReset}
               className="px-6 py-2.5 rounded-full bg-[#11161a] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-2 transition shadow-sm cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset State & Reload App</span>
+              <span>Reset Horizon Cache &amp; Reload</span>
             </button>
           </div>
         </div>
