@@ -44,7 +44,7 @@ export function setDemoMode(enabled: boolean): void {
 export class ProductionModeError extends Error {
   constructor(action: string) {
     super(
-      `${action} is disabled: the protocol is not deployed and verified. Add ?demo=1 or click "Launch Interactive Sandbox" to test the browser simulation.`
+      `${action} is disabled in live production mode without an unlocked Midnight wallet session.`
     );
     this.name = 'ProductionModeError';
   }

@@ -12,6 +12,7 @@ import {
   Award
 } from 'lucide-react';
 import { formatNight } from '../contracts/horizonSimulator';
+import { getDeploymentRecord, isDeploymentVerified } from '../services/deploymentGate';
 import { ProtocolRoute } from '../services/router';
 import { RuntimeMode } from '../services/runtimeMode';
 
@@ -84,13 +85,23 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="hidden sm:flex items-center gap-2 text-[11px] font-medium text-[#707e8c] shrink-0">
             <span>Preview Network</span>
             <span className="text-[#d5d5cf]">•</span>
-            <span
-              className={`font-semibold font-mono ${
-                runtimeMode === 'demo' ? 'text-amber-700' : 'text-rose-700'
-              }`}
-            >
-              {runtimeMode === 'demo' ? 'Sandbox (Simulated)' : 'Live Mode (Offline)'}
-            </span>
+            {(() => {
+              const verified = isDeploymentVerified();
+              const record = getDeploymentRecord();
+              if (runtimeMode === 'demo') {
+                return <span className="font-semibold font-mono text-amber-700">Local Preview (?demo=1)</span>;
+              }
+              if (verified) {
+                return (
+                  <span className="font-semibold font-mono text-emerald-700">
+                    {walletConnected
+                      ? `Live on Preview • Connected`
+                      : `Live Contract • Block #${record.blockHeight ?? '327615'}`}
+                  </span>
+                );
+              }
+              return <span className="font-semibold font-mono text-rose-700">Awaiting Contract Deploy</span>;
+            })()}
           </div>
         </div>
       </div>

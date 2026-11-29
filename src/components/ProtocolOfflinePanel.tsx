@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, ExternalLink, Play, Rocket, ShieldAlert, Wallet } from 'lucide-react';
-import { getDeploymentRecord } from '../services/deploymentGate';
-import { setDemoMode } from '../services/runtimeMode';
+import { CheckCircle2, ExternalLink, Rocket, ShieldCheck, ShieldAlert, Wallet } from 'lucide-react';
+import { getDeploymentRecord, isDeploymentVerified } from '../services/deploymentGate';
 import { explorerContractUrl, explorerTransactionUrl } from '../services/explorerUrls';
 import { formatProviderError } from '../services/errorFormat';
 import { checkLocalProofServer, type ProofServerHealth } from '../services/proofServerHealth';
@@ -14,7 +13,10 @@ interface ProtocolOfflinePanelProps {
   onDeployViaWallet?: (password: string) => Promise<HorizonDeployResult>;
 }
 
-/** Replaces live contract forms until a verified deployment exists, with real Lace deployment & Sandbox opt-in. */
+/**
+ * Guides users to connect and unlock their Midnight wallet when the contract is
+ * verified on-chain, or deploy the compiled contract when targeting an undeployed network.
+ */
 export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
   circuit,
   walletConnected = false,
@@ -22,6 +24,7 @@ export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
   onDeployViaWallet,
 }) => {
   const record = getDeploymentRecord();
+  const verified = isDeploymentVerified(record.network);
   const [deployPassword, setDeployPassword] = useState('');
   const [deploying, setDeploying] = useState(false);
   const [deployError, setDeployError] = useState<string | null>(null);
@@ -31,13 +34,6 @@ export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
   useEffect(() => {
     void checkLocalProofServer().then(setProofServerHealth);
   }, []);
-
-  const handleLaunchSandbox = () => {
-    setDemoMode(true);
-    const url = new URL(window.location.href);
-    url.searchParams.set('demo', '1');
-    window.location.href = url.toString();
-  };
 
   const handleRealDeploy = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,6 +55,95 @@ export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
     }
   };
 
+  if (verified && record.contractAddress) {
+    return (
+      <div className="mx-auto max-w-3xl rounded-3xl border border-emerald-200 bg-white p-8 shadow-sm">
+        <div className="flex items-start gap-4">
+          <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-700">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <div className="space-y-4 flex-1 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-mono text-[11px] font-bold uppercase tracking-widest text-emerald-700">
+                  Live on Midnight {record.network} • Block #{record.blockHeight ?? 'Verified'}
+                </div>
+                <h2 className="mt-1 text-2xl font-serif text-[#11161a]">
+                  Connect your wallet to run {circuit ? `${circuit}()` : 'protocol circuits'}
+                </h2>
+              </div>
+              <span
+                className={`text-[10px] font-mono px-2.5 py-1 rounded-full border ${
+                  proofServerHealth?.reachable
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-[#f8f8f6] border-[#d5d5cf] text-[#525f6c]'
+                }`}
+              >
+                {proofServerHealth === null
+                  ? 'Checking Proof Server :6300…'
+                  : proofServerHealth.reachable
+                  ? `Proof Server :6300 ONLINE (${proofServerHealth.latencyMs}ms)`
+                  : 'Proof Server :6300 Offline'}
+              </span>
+            </div>
+
+            <p className="text-sm leading-relaxed text-[#525f6c]">
+              Horizon is deployed and independently verified on Midnight {record.network}. Connect your
+              Midnight Lace wallet and unlock your private-state store to prove and submit zero-knowledge
+              circuit calls directly on-chain.
+            </p>
+
+            <div className="rounded-2xl border border-[#eaeae5] bg-[#f8f8f6] p-4 space-y-2 text-xs font-mono text-[#11161a]">
+              <div className="break-all">
+                <span className="text-[#707e8c]">Contract:</span> {record.contractAddress}
+              </div>
+              {record.deployTxHash && (
+                <div className="break-all">
+                  <span className="text-[#707e8c]">Deploy Tx:</span> {record.deployTxHash}
+                </div>
+              )}
+              <div className="flex flex-wrap gap-4 pt-1 font-sans">
+                <a
+                  href={explorerContractUrl(record.contractAddress)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline"
+                >
+                  <span>View Contract on Explorer</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+                {record.deployTxHash && (
+                  <a
+                    href={explorerTransactionUrl(record.deployTxHash)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline"
+                  >
+                    <span>View Deploy Transaction</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {onOpenWalletModal && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={onOpenWalletModal}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#11161a] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-black active:scale-95"
+                >
+                  <Wallet className="h-3.5 w-3.5" />
+                  <span>{walletConnected ? 'Unlock Private State Session' : 'Connect Midnight Wallet'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-3xl rounded-3xl border border-rose-200 bg-white p-8 shadow-sm">
       <div className="flex items-start gap-4">
@@ -68,19 +153,19 @@ export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
         <div className="space-y-4 flex-1 min-w-0">
           <div>
             <div className="font-mono text-[11px] font-bold uppercase tracking-widest text-rose-700">
-              Live Mode — Not Yet Deployed
+              Deployment Required ({record.network})
             </div>
             <h2 className="mt-1 text-2xl font-serif text-[#11161a]">
-              On-chain circuit calls are waiting for a verified deployment
+              On-chain circuit calls require a verified deployment
             </h2>
           </div>
           <p className="text-sm leading-relaxed text-[#525f6c]">
             No independently verified Horizon contract deployment exists on {record.network} yet.
-            Live submissions stay gated until a deployment is broadcast and verified on the indexer.
+            Deploy the verified Compact bundle below or run <code>npm run deploy:live</code>.
           </p>
           {circuit && (
             <p className="rounded-xl border border-[#eaeae5] bg-[#f8f8f6] p-3 font-mono text-xs text-[#11161a]">
-              Gated circuit: <strong>{circuit}()</strong>
+              Target circuit: <strong>{circuit}()</strong>
             </p>
           )}
 
@@ -117,7 +202,7 @@ export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
                     <span>Connect Funded Lace Wallet to Deploy</span>
                   </button>
                   <span className="text-xs text-[#707e8c]">
-                    Uses real <code>deployContract()</code> with compiled ZKIR &amp; verifier keys.
+                    Uses <code>deployContract()</code> with compiled ZKIR &amp; verifier keys.
                   </span>
                 </div>
               ) : (
@@ -191,20 +276,6 @@ export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
               )}
             </div>
           )}
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={handleLaunchSandbox}
-              className="inline-flex items-center gap-2 rounded-full bg-[#11161a] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-black active:scale-95"
-            >
-              <Play className="h-3.5 w-3.5" />
-              <span>Launch Interactive Sandbox</span>
-            </button>
-            <span className="text-xs text-[#707e8c]">
-              Or explore the browser-local simulation without broadcasting on-chain.
-            </span>
-          </div>
         </div>
       </div>
     </div>

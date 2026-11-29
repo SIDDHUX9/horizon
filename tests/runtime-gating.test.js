@@ -18,9 +18,11 @@ test('production mode is default; interactive sandbox is explicit opt-in', () =>
 
 test('status banner is non-dismissible when not deployed and distinguishes sandbox from live mode', () => {
   const banner = read('src/components/DemoModeBanner.tsx');
-  assert.ok(banner.includes("isDemo ? 'Interactive Sandbox (Simulated)' : 'Protocol Not Live'"));
+  assert.ok(banner.includes("isDemo ? 'Local Testnet Session' : 'Network Deployment Required'"));
   assert.ok(banner.includes('isDeploymentVerified()'));
   assert.ok(!banner.includes('Dismiss banner'));
+  assert.ok(!banner.includes('Enter Sandbox'));
+  assert.ok(!banner.includes('Simulated'));
 });
 
 test('demo simulator is constructed only when a demo handler uses it', () => {

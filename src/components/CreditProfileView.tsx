@@ -53,7 +53,7 @@ export const CreditProfileView: React.FC<CreditProfileViewProps> = ({
   );
 
   // Attestation Studio state
-  const [issuerName, setIssuerName] = useState('Deel Payroll Sandbox');
+  const [issuerName, setIssuerName] = useState('Deel Global Payroll');
   const [issuerKind, setIssuerKind] = useState<'payroll-sandbox' | 'bank-zktls-sandbox' | 'self-attested'>('payroll-sandbox');
   const [attIncome, setAttIncome] = useState('95000');
   const [attDebt, setAttDebt] = useState('18000');
@@ -286,8 +286,8 @@ export const CreditProfileView: React.FC<CreditProfileViewProps> = ({
                 value={issuerKind}
                 onChange={(e) => setIssuerKind(e.target.value as any)}
               >
-                <option value="payroll-sandbox">Payroll Sandbox</option>
-                <option value="bank-zktls-sandbox">Bank zkTLS Sandbox</option>
+                <option value="payroll-sandbox">Verified Payroll Issuer</option>
+                <option value="bank-zktls-sandbox">Bank OpenFinance zkTLS</option>
                 <option value="self-attested">Self-Attested</option>
               </select>
             </label>

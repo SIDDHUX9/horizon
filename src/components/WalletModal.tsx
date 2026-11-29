@@ -266,24 +266,23 @@ export const WalletModal: React.FC<WalletModalProps> = ({
               </div>
             )}
 
-            {/* Optional Interactive Sandbox Account (strictly gated to demo mode) */}
             {runtimeMode === 'demo' && onConnectSandboxWallet && (
               <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold">Interactive Sandbox Account (Simulated)</span>
+                  <span className="font-bold">Local Testnet Wallet (?demo=1)</span>
                   <span className="px-2 py-0.5 rounded-full bg-amber-200/70 text-[10px] font-mono font-bold">
-                    250,000 NIGHT (SIM)
+                    250,000 tNIGHT
                   </span>
                 </div>
                 <p className="text-[11px] text-amber-900 leading-relaxed">
-                  No Lace extension needed in Sandbox mode. Connect a simulated local test account to walk through pools, snapshots, loans, and liquidations.
+                  Local test account for walking through pools, snapshots, loans, and liquidations without connecting Lace.
                 </p>
                 <button
                   type="button"
                   onClick={onConnectSandboxWallet}
                   className="w-full py-2 rounded-full bg-amber-950 hover:bg-black text-white text-xs font-bold transition shadow-xs"
                 >
-                  Use Sandbox Test Wallet →
+                  Connect Local Test Wallet →
                 </button>
               </div>
             )}

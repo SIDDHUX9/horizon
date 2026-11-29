@@ -3,21 +3,19 @@ import { getRuntimeMode, setDemoMode } from '../services/runtimeMode';
 import { isDeploymentVerified } from '../services/deploymentGate';
 
 /**
- * Honesty banner. Production mode is the default and stays non-dismissible
- * whenever no verified deployment exists. Interactive Sandbox mode is an
- * explicit opt-in via ?demo=1 or the toggle button and is clearly labelled as
- * browser-local simulation.
+ * Production runtime status bar. Hidden automatically whenever the canonical
+ * Midnight deployment is verified; surfaces a clear banner only when running
+ * on an un-deployed network or when explicit local demo mode (?demo=1) is active.
  */
 export const DemoModeBanner: React.FC = () => {
   const mode = getRuntimeMode();
   const isDemo = mode === 'demo';
   const verified = isDeploymentVerified();
 
-  const toggleSandbox = () => {
-    setDemoMode(!isDemo);
+  const exitLocalPreview = () => {
+    setDemoMode(false);
     const url = new URL(window.location.href);
-    if (isDemo) url.searchParams.delete('demo');
-    else url.searchParams.set('demo', '1');
+    url.searchParams.delete('demo');
     window.location.href = url.toString();
   };
 
@@ -34,21 +32,23 @@ export const DemoModeBanner: React.FC = () => {
       }`}
     >
       <span className="font-extrabold uppercase tracking-wider">
-        {isDemo ? 'Interactive Sandbox (Simulated)' : 'Protocol Not Live'}
+        {isDemo ? 'Local Testnet Session' : 'Network Deployment Required'}
       </span>
       <span className="mx-2 opacity-60">•</span>
       <span className="font-medium">
         {isDemo
-          ? 'Protocol state and proof progress are simulated in this browser. No on-chain transactions are submitted.'
-          : 'Live circuit calls require a verified deployment and wallet session. Use Interactive Sandbox to test the full flow locally.'}
+          ? 'Using browser-local test ledger (?demo=1). On-chain Midnight Preview transactions are disabled in this session.'
+          : 'No confirmed Horizon contract deployment found for this network configuration.'}
       </span>
-      <button
-        type="button"
-        className="ml-3 rounded-full border border-current/25 bg-white/70 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide hover:bg-white transition"
-        onClick={toggleSandbox}
-      >
-        {isDemo ? 'Exit Sandbox' : 'Enter Sandbox'}
-      </button>
+      {isDemo && (
+        <button
+          type="button"
+          className="ml-3 rounded-full border border-current/25 bg-white/70 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide hover:bg-white transition"
+          onClick={exitLocalPreview}
+        >
+          Switch to Live Preview
+        </button>
+      )}
     </div>
   );
 };
