@@ -29,6 +29,7 @@ import {
 import { explorerTransactionUrl } from '../services/explorerUrls';
 import { networkWireAuditor, type NetworkAuditEvent } from '../services/networkAudit';
 import { computeCompactSnapshotCommitment } from '../services/underwritingPreflight';
+import { calculateInstallmentPlan } from '../services/loanMath';
 
 interface BorrowerStudioProps {
   pools: LendingPool[];
@@ -633,6 +634,30 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
                   </span>
                 </div>
               </div>
+
+              {(() => {
+                const req = BigInt(/^\d+$/.test(requestedAmount) ? requestedAmount : '0');
+                if (req <= 0n) return null;
+                const plan = calculateInstallmentPlan(
+                  req,
+                  activePool.interest_rate_bps,
+                  activePool.term_duration,
+                  4
+                );
+                return (
+                  <div className="mt-3 p-3.5 rounded-xl bg-white border border-[#eaeae5] space-y-2 text-xs font-mono">
+                    <div className="flex items-center justify-between font-sans font-bold text-[#11161a]">
+                      <span>Estimated Repayment Cost ({formatBps(activePool.interest_rate_bps)} APR)</span>
+                      <span>Total Due: {formatNight(plan.totalDue)}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-3 text-[11px] text-[#525f6c]">
+                      <span>Principal: <strong className="text-[#11161a]">{formatNight(plan.principal)}</strong></span>
+                      <span>Interest: <strong className="text-amber-700">+{formatNight(plan.totalInterest)}</strong></span>
+                      <span>4x Installments: <strong className="text-[#11161a]">~{formatNight(plan.installments[0].amount)}</strong></span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 
