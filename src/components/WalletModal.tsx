@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { 
   ShieldAlert, 
   ExternalLink, 
@@ -58,12 +58,26 @@ export const WalletModal: React.FC<WalletModalProps> = ({
   runtimeMode = 'production',
   onConnectSandboxWallet,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isConnecting) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isConnecting, onClose]);
+
   if (!isOpen) return null;
 
   const hasWallets = discoveredWallets.length > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Midnight wallet connection"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
+    >
       <div className="bg-white border border-[#eaeae5] rounded-3xl max-w-lg w-full p-6 sm:p-8 text-[#11161a] shadow-2xl relative max-h-[90vh] overflow-y-auto">
         {/* Close Button */}
         <button

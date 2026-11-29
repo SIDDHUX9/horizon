@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { KeyRound, Lock, X } from 'lucide-react';
 
 interface PrivateStatePasswordModalProps {
@@ -27,10 +27,24 @@ export const PrivateStatePasswordModal: React.FC<PrivateStatePasswordModalProps>
   errorMessage,
   accountId,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isUnlocking) onCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isUnlocking, onCancel]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Unlock private state"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+    >
       <form
         className="relative w-full max-w-md rounded-3xl border border-[#eaeae5] bg-white p-6 shadow-2xl sm:p-8"
         onSubmit={(event) => {
