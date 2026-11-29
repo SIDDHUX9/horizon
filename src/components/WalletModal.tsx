@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { DiscoveredWallet } from '../services/laceWallet';
 import type { RuntimeMode } from '../services/runtimeMode';
-import { formatNight } from '../contracts/horizonSimulator';
+import { formatNight } from '../services/formatters';
 
 interface WalletModalProps {
   isOpen: boolean;

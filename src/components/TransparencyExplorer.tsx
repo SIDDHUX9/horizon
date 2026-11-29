@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ExplorerTransaction, Loan, LendingPool, RepaymentEvent, LoanStatus } from '../types/horizon';
-import { formatNight, formatBps } from '../contracts/horizonSimulator';
+import { formatNight, formatBps } from '../services/formatters';
 import { LaceConnectedSession } from '../services/laceWallet';
 import { HorizonDeployer, DeploymentRecord, DeployStep } from '../services/horizonDeployer';
 import { MidnightLiveIndexer, type IndexerHealth } from '../services/midnightLiveIndexer';

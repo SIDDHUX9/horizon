@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatNight } from '../contracts/horizonSimulator';
+import { formatNight } from '../services/formatters';
 
 interface EditorialLandingPageProps {
   onNavigate: (tab: string) => void;

@@ -11,7 +11,7 @@ import {
   BookOpen,
   Award
 } from 'lucide-react';
-import { formatNight } from '../contracts/horizonSimulator';
+import { formatNight } from '../services/formatters';
 import { getDeploymentRecord, isDeploymentVerified } from '../services/deploymentGate';
 import { ProtocolRoute } from '../services/router';
 import { RuntimeMode } from '../services/runtimeMode';
