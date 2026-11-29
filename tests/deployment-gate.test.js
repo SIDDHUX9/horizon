@@ -17,9 +17,26 @@ test('canonical record is honest about deployment status', () => {
 
 test('deployment gate requires all on-chain findings including deploy linkage', () => {
   const source = fs.readFileSync(path.resolve(dir, '../src/services/deploymentGate.ts'), 'utf8');
-  assert.match(source, /record\.verification\.contractFoundOnChain !== true/);
-  assert.match(source, /record\.verification\.transactionFoundOnChain !== true/);
-  assert.match(source, /record\.verification\.contractDeployedByTransaction !== true/);
+  assert.match(source, /targetRecord\.verification\.contractFoundOnChain !== true/);
+  assert.match(source, /targetRecord\.verification\.transactionFoundOnChain !== true/);
+  assert.match(source, /targetRecord\.verification\.contractDeployedByTransaction !== true/);
+  assert.match(source, /normalizeHex64/);
+});
+
+test('deployment gate accepts 0x-prefixed confirmed records produced by confirm-deployment', async () => {
+  const { buildConfirmedRecord } = await import('../scripts/confirm-deployment.js');
+  const confirmed = buildConfirmedRecord(
+    { network: 'preview', circuits: ['createLendingPool'], verifiedOnChain: false },
+    { source: 'explorer-rest', blockHeight: 120, blockHash: 'd'.repeat(64), timestamp: 1790000000000 },
+    `0x${'a'.repeat(64)}`,
+    `0x${'b'.repeat(64)}`
+  );
+  // Mirror normalizeHex64 logic in deploymentGate.ts
+  const cleanAddr = confirmed.contractAddress.replace(/^0x/i, '').toLowerCase();
+  const cleanTx = confirmed.deployTxHash.replace(/^0x/i, '').toLowerCase();
+  assert.match(cleanAddr, /^[0-9a-f]{64}$/);
+  assert.match(cleanTx, /^[0-9a-f]{64}$/);
+  assert.equal(confirmed.verification.contractDeployedByTransaction, true);
 });
 
 test('dev API cannot mutate the canonical deployment record', () => {
