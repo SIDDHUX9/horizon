@@ -20,6 +20,7 @@ import { PrivateStatePasswordModal } from './components/PrivateStatePasswordModa
 import { ProductionCircuitPanel } from './components/ProductionCircuitPanel';
 import { ProtocolOfflinePanel } from './components/ProtocolOfflinePanel';
 import { CreditProfileView } from './components/CreditProfileView';
+import { SandboxGuideBanner } from './components/SandboxGuideBanner';
 import { networkWireAuditor } from './services/networkAudit';
 import {
   getAvailableMidnightWallets,
@@ -848,6 +849,19 @@ export const App: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 sm:py-10">
+        {runtimeMode === 'demo' && (
+          <SandboxGuideBanner
+            walletConnected={walletConnected}
+            hasPool={pools.length > 0}
+            hasCommitment={Boolean(currentCommitment)}
+            hasLoan={loans.length > 0}
+            hasSettlementOrLiquidation={
+              repayments.length > 0 || loans.some((l) => l.status === 'REPAID' || l.status === 'LIQUIDATED')
+            }
+            onNavigate={(route) => handleNavigate(route)}
+            onOpenWalletModal={() => setWalletModalOpen(true)}
+          />
+        )}
         <ErrorBoundary>
           {activeTab === 'pitch' && <DualLedgerPitch onNavigate={handleNavigate} />}
 
