@@ -533,6 +533,35 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
                 </option>
               ))}
             </select>
+            {pools.length > 0 && (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {pools.map((p) => {
+                  const incOk = BigInt(actualIncome || '0') >= p.min_income;
+                  const dtiOk = computedDtiBps <= p.max_debt_to_income_bps;
+                  const crOk = computedCrBps >= p.min_collateral_ratio_bps;
+                  const liqOk = p.pool_liquidity >= BigInt(/^\d+$/.test(requestedAmount) ? requestedAmount : '0');
+                  const qualifies = incOk && dtiOk && crOk && liqOk;
+                  return (
+                    <button
+                      key={p.pool_id}
+                      type="button"
+                      onClick={() => setSelectedPool(p.pool_id)}
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-mono border transition ${
+                        selectedPool === p.pool_id
+                          ? 'ring-2 ring-[#11161a]/20 border-[#11161a]'
+                          : ''
+                      } ${
+                        qualifies
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-[#f8f8f6] text-[#707e8c] border-[#eaeae5]'
+                      }`}
+                    >
+                      {p.pool_id.slice(0, 8)}… • {formatBps(p.interest_rate_bps)} • {qualifies ? 'Qualifies' : 'Ineligible'}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Loan Terms Input */}
