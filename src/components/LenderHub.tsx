@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { 
   Coins, 
   PlusCircle, 
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { LendingPool } from '../types/horizon';
 import { formatNight, formatBps } from '../contracts/horizonSimulator';
+import { classifyPoolRiskTier } from '../services/loanMath';
 
 interface LenderHubProps {
   pools: LendingPool[];
@@ -36,6 +37,8 @@ export const LenderHub: React.FC<LenderHubProps> = ({
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<'liquidity' | 'apr_asc' | 'apr_desc' | 'min_income'>('liquidity');
+  const [tierFilter, setTierFilter] = useState<'ALL' | 'Conservative' | 'Balanced' | 'High Yield'>('ALL');
 
   // Form inputs
   const [depositAmount, setDepositAmount] = useState('100000');
@@ -93,6 +96,19 @@ export const LenderHub: React.FC<LenderHubProps> = ({
     poolCount > 0
       ? Math.round(pools.reduce((acc, p) => acc + p.min_collateral_ratio_bps, 0) / poolCount)
       : 0;
+
+  const displayedPools = useMemo(() => {
+    const filtered = pools.filter((p) => {
+      if (tierFilter === 'ALL') return true;
+      return classifyPoolRiskTier(p).label === tierFilter;
+    });
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'apr_asc') return a.interest_rate_bps - b.interest_rate_bps;
+      if (sortBy === 'apr_desc') return b.interest_rate_bps - a.interest_rate_bps;
+      if (sortBy === 'min_income') return a.min_income < b.min_income ? -1 : a.min_income > b.min_income ? 1 : 0;
+      return b.pool_liquidity > a.pool_liquidity ? 1 : b.pool_liquidity < a.pool_liquidity ? -1 : 0;
+    });
+  }, [pools, tierFilter, sortBy]);
 
   return (
     <div className="space-y-8 animate-fade-in max-w-7xl mx-auto">
@@ -180,37 +196,67 @@ export const LenderHub: React.FC<LenderHubProps> = ({
 
       {/* Pools Grid */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <h3 className="font-serif text-2xl font-normal text-[#11161a] flex items-center gap-2">
             <Layers className="w-5 h-5 text-[#11161a]" />
-            <span>Active Lending Pools ({pools.length})</span>
+            <span>Active Lending Pools ({displayedPools.length})</span>
           </h3>
-          <span className="text-xs text-[#707e8c] font-mono">
-            Demo simulation of <code>createLendingPool()</code>
-          </span>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {(['ALL', 'Conservative', 'Balanced', 'High Yield'] as const).map((tier) => (
+              <button
+                key={tier}
+                type="button"
+                onClick={() => setTierFilter(tier)}
+                className={`px-3 py-1 rounded-full border font-semibold transition ${
+                  tierFilter === tier
+                    ? 'bg-[#11161a] text-white border-[#11161a]'
+                    : 'bg-white text-[#525f6c] border-[#eaeae5] hover:border-[#11161a]'
+                }`}
+              >
+                {tier}
+              </button>
+            ))}
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              className="rounded-full border border-[#eaeae5] bg-white px-3 py-1 font-mono text-[11px] text-[#11161a] outline-none"
+            >
+              <option value="liquidity">Sort: Liquidity</option>
+              <option value="apr_asc">Sort: Lowest APR</option>
+              <option value="apr_desc">Sort: Highest APR</option>
+              <option value="min_income">Sort: Lowest Min Income</option>
+            </select>
+          </div>
         </div>
 
-        {pools.length === 0 ? (
+        {displayedPools.length === 0 ? (
           <div className="p-12 rounded-3xl bg-white border border-[#eaeae5] text-center text-[#525f6c] space-y-3">
             <Coins className="w-10 h-10 text-[#9ca3af] mx-auto" />
-            <h4 className="text-base font-bold text-[#11161a]">No Lending Pools Deployed Yet</h4>
+            <h4 className="text-base font-bold text-[#11161a]">No Lending Pools Match</h4>
             <p className="text-xs text-[#525f6c] max-w-md mx-auto">
-              Create a simulated lending pool in the local demo ledger.
+              Adjust your tier filter or deploy a lending pool in the sandbox ledger.
             </p>
             <button
               onClick={() => setShowModal(true)}
               className="bg-[#11161a] hover:bg-black text-white text-xs font-semibold px-5 py-2.5 rounded-full shadow-sm mx-auto"
             >
-              Deploy First Lending Pool
+              Deploy Lending Pool
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {pools.map((pool) => {
+            {displayedPools.map((pool) => {
               const utilization =
                 pool.total_deposited > 0n
                   ? Number((pool.total_lent * 10000n) / pool.total_deposited) / 100
                   : 0;
+              const tier = classifyPoolRiskTier(pool);
+              const tierClass =
+                tier.tone === 'emerald'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : tier.tone === 'amber'
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : 'bg-sky-50 text-sky-800 border-sky-200';
 
               return (
                 <div
@@ -225,12 +271,17 @@ export const LenderHub: React.FC<LenderHubProps> = ({
                           Pool {pool.pool_id.slice(0, 14)}...{pool.pool_id.slice(-6)}
                         </div>
                         <div className="text-xs text-[#707e8c] font-mono mt-0.5">
-                          Lender: {pool.lender.slice(0, 10)}...
+                          Lender: {pool.lender.slice(0, 10)}... • Term: {(Number(pool.term_duration) / 86400).toFixed(0)}d
                         </div>
                       </div>
-                      <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
-                        {formatBps(pool.interest_rate_bps)} Fixed APR
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold ${tierClass}`}>
+                          {tier.label}
+                        </span>
+                        <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
+                          {formatBps(pool.interest_rate_bps)} Fixed APR
+                        </span>
+                      </div>
                     </div>
 
                     {/* Liquidity Meters */}
