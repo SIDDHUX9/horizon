@@ -7,6 +7,8 @@ dist/
 dist
 .compact/
 .compact
+.midnight-level-db/
+.midnight-level-db
 
 # Environment variables and private keys (NEVER COMMIT TO GIT)
 .env
@@ -20,7 +22,6 @@ dist
 wave2.md
 
 # Generated deployment output (refreshed by deployment/verification scripts)
-src/contracts/deployment-verification.json
 src/contracts/deployment-prepared.json
 
 # Cryptographic private keys and seeds
