@@ -986,6 +986,7 @@ export const App: React.FC = () => {
             <button onClick={() => handleNavigate('whitepaper')} className="hover:text-[#11161a] transition">Whitepaper</button>
             <button onClick={() => handleNavigate('borrower')} className="hover:text-[#11161a] transition">Borrow</button>
             <button onClick={() => handleNavigate('lender')} className="hover:text-[#11161a] transition">Lend</button>
+            <button onClick={() => handleNavigate('credit')} className="hover:text-[#11161a] transition">Credit</button>
             <button onClick={() => handleNavigate('explorer')} className="hover:text-[#11161a] transition">Explorer</button>
             <button onClick={() => handleNavigate('contract')} className="hover:text-[#11161a] transition">Contract</button>
           </div>

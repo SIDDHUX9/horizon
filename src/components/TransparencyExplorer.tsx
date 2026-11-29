@@ -29,6 +29,8 @@ import { ExplorerTransaction, Loan, LendingPool, RepaymentEvent, LoanStatus } fr
 import { formatNight, formatBps } from '../contracts/horizonSimulator';
 import { LaceConnectedSession } from '../services/laceWallet';
 import { HorizonDeployer, DeploymentRecord, DeployStep } from '../services/horizonDeployer';
+import { MidnightLiveIndexer, type IndexerHealth } from '../services/midnightLiveIndexer';
+import { networkWireAuditor, type NetworkAuditEvent } from '../services/networkAudit';
 import { RuntimeMode } from '../services/runtimeMode';
 import {
   explorerBlockUrl,
@@ -72,6 +74,10 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
   const [deployMessage, setDeployMessage] = useState<string>('');
   const [deployError, setDeployError] = useState<string | null>(null);
   const [isDeploying, setIsDeploying] = useState<boolean>(false);
+  const [indexerHealth, setIndexerHealth] = useState<IndexerHealth | null>(null);
+  const [wireEvents, setWireEvents] = useState<NetworkAuditEvent[]>(() =>
+    networkWireAuditor.getEvents()
+  );
   const showDevDeployment = runtimeMode === 'demo' && import.meta.env.DEV;
 
   const isDemo = runtimeMode === 'demo';
@@ -96,6 +102,12 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
   const privacyFooter = isDemo
     ? 'Demo privacy: raw values stay in browser state; no zero-knowledge proof is generated yet.'
     : 'Production privacy: raw values stay in encrypted local private state; the circuit proves eligibility without disclosure.';
+
+  useEffect(() => {
+    const unsub = networkWireAuditor.subscribe(setWireEvents);
+    void MidnightLiveIndexer.checkHealth().then(setIndexerHealth);
+    return unsub;
+  }, []);
 
   useEffect(() => {
     if (!showDevDeployment) return;
@@ -214,6 +226,24 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
           <div className="p-3 rounded-2xl bg-white/95 backdrop-blur-sm border border-[#e2e2dc] shadow-sm flex items-center gap-2">
             <span className="text-[#525f6c] font-sans font-medium">Active Protocol Loans:</span>
             <span className="text-[#553c9a] font-bold">{loanList.length}</span>
+          </div>
+          <div className="p-3 rounded-2xl bg-white/95 backdrop-blur-sm border border-[#e2e2dc] shadow-sm flex items-center gap-2">
+            <span className="text-[#525f6c] font-sans font-medium">Indexer Telemetry:</span>
+            <span className={`font-bold font-sans ${indexerHealth?.online ? 'text-emerald-700' : 'text-[#525f6c]'}`}>
+              {indexerHealth
+                ? indexerHealth.online
+                  ? `ONLINE (${indexerHealth.latencyMs}ms)`
+                  : 'UNREACHABLE'
+                : 'CHECKING…'}
+            </span>
+          </div>
+          <div className="p-3 rounded-2xl bg-white/95 backdrop-blur-sm border border-[#e2e2dc] shadow-sm flex items-center gap-2">
+            <span className="text-[#525f6c] font-sans font-medium">Wire Audit:</span>
+            <span className={`font-bold font-sans ${wireEvents.some((e) => e.sensitiveLeakDetected) ? 'text-rose-700' : 'text-emerald-700'}`}>
+              {wireEvents.some((e) => e.sensitiveLeakDetected)
+                ? 'LEAK FLAGGED'
+                : `${wireEvents.length} req • 0 leaks`}
+            </span>
           </div>
           {showDevDeployment && (
             <div className="p-3 rounded-2xl bg-white/95 backdrop-blur-sm border border-[#e2e2dc] shadow-sm flex items-center gap-2">

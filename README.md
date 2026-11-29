@@ -195,8 +195,9 @@ The preflight checks artifact integrity and proof-server reachability. It does *
 3. **Borrower Studio** — demonstrates private snapshot entry; the current proof progress is simulated, not cryptographic.
 4. **Loans & Repayment** — shows simulated loan lifecycle state.
 5. **Liquidation Terminal** — demonstrates time-based liquidation in the simulator.
-6. **Transparency Explorer** — combines real indexer telemetry with clearly marked simulated protocol rows.
-7. **Contract Inspector** — displays the Compact source and compiled circuit metadata.
+6. **Credit Profile & Attestations (`/credit`)** — computes local private credit scores, signs/verifies ECDSA P-256 financial attestations, and exports PBKDF2 + AES-256-GCM encrypted private-state backups.
+7. **Transparency Explorer** — combines real indexer health/telemetry and live outgoing wire audit counts with clearly marked simulated protocol rows.
+8. **Contract Inspector** — loads live `horizon.compact`, all 5 compiled `.zkir` circuit definitions, `index.d.ts` bindings, and the compiler manifest.
 
 ---
 
@@ -227,7 +228,10 @@ src/
     deploymentGate.ts        Hard gate for all production circuit calls
     midnightProtocolClient.ts Midnight.js 5 client and five circuit wrappers
     laceWallet.ts            DApp Connector session wrapper
-    midnightLiveIndexer.ts   Live indexer reads
+    midnightLiveIndexer.ts   Live indexer reads and health telemetry
+    underwritingPreflight.ts Compact persistentHash commitment & preflight checks
+    creditScoringCore.js     Private credit scoring, ECDSA attestations, AES-GCM backups
+    networkAudit.js          Real outgoing fetch interceptor & secret leak scanner
 scripts/
   compile-compact.js         Portable compile check
   verify-artifacts.js        Fail-closed manifest/hash verification
