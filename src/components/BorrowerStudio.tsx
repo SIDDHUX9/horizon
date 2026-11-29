@@ -27,6 +27,8 @@ import {
   generateRandomHex 
 } from '../contracts/horizonSimulator';
 import { explorerTransactionUrl } from '../services/explorerUrls';
+import { networkWireAuditor, type NetworkAuditEvent } from '../services/networkAudit';
+import { computeCompactSnapshotCommitment } from '../services/underwritingPreflight';
 
 interface BorrowerStudioProps {
   pools: LendingPool[];
@@ -81,8 +83,17 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
   const computedDtiBps = Math.round((debtNum / incomeNum) * 10000);
   const computedCrBps = Math.round((colDepositNum / reqAmountNum) * 10000);
 
-  // Live commitment preview
+  // Live commitment preview (both demo SHA-256 and Compact persistentHash)
   const [previewCommitment, setPreviewCommitment] = useState<string>('');
+  const [compactCommitment, setCompactCommitment] = useState<string>('');
+  const [wireEvents, setWireEvents] = useState<NetworkAuditEvent[]>(() =>
+    networkWireAuditor.getEvents()
+  );
+
+  useEffect(() => {
+    return networkWireAuditor.subscribe(setWireEvents);
+  }, []);
+
   useEffect(() => {
     const snap: FinancialSnapshot = {
       actual_income: BigInt(actualIncome || '0'),
@@ -92,6 +103,11 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
       salt,
     };
     computeSnapshotCommitment(snap).then(setPreviewCommitment);
+    try {
+      setCompactCommitment(computeCompactSnapshotCommitment(snap));
+    } catch {
+      setCompactCommitment('');
+    }
   }, [actualIncome, existingDebt, computedDtiBps, computedCrBps, salt]);
 
   // Status & states
@@ -750,8 +766,8 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
                   <Wifi className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-[#11161a]">Demo Data-Flow Preview</h3>
-                  <p className="text-xs text-[#525f6c]">This is a local payload preview, not a captured network audit.</p>
+                  <h3 className="text-lg font-bold text-[#11161a]">Live Network Wire Audit</h3>
+                  <p className="text-xs text-[#525f6c]">Real-time outgoing fetch interception &amp; sensitive witness leak scanner.</p>
                 </div>
               </div>
               <button
@@ -764,32 +780,48 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
 
             <div className="space-y-4 text-xs font-mono">
               <div className="p-4 rounded-xl bg-[#f8f8f6] border border-[#eaeae5] space-y-2">
-                <div className="text-[11px] text-[#11161a] font-bold uppercase tracking-wider">
-                  Local Demo Action
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-[#11161a] font-bold uppercase tracking-wider">
+                    Captured Requests ({wireEvents.length})
+                  </span>
+                  <span className={`text-[11px] font-bold ${wireEvents.some((e) => e.sensitiveLeakDetected) ? 'text-rose-700' : 'text-emerald-700'}`}>
+                    {wireEvents.some((e) => e.sensitiveLeakDetected)
+                      ? 'SENSITIVE TOKEN DETECTED'
+                      : '0 WITNESS LEAKS DETECTED'}
+                  </span>
                 </div>
-                <div className="text-[#525f6c] leading-relaxed break-all">
-                  No network request. State remains in this browser.
-                </div>
+                {wireEvents.length === 0 ? (
+                  <div className="text-[#525f6c] leading-relaxed">
+                    No outgoing network requests captured during this session yet.
+                  </div>
+                ) : (
+                  <div className="max-h-40 overflow-y-auto space-y-1.5">
+                    {wireEvents.slice(0, 8).map((ev) => (
+                      <div key={ev.id} className="p-2 rounded-lg bg-white border border-[#eaeae5] flex items-center justify-between gap-2 text-[11px]">
+                        <span className="truncate text-[#11161a]">
+                          <strong>{ev.method}</strong> {ev.url}
+                        </span>
+                        <span className="shrink-0 text-[#525f6c]">
+                          HTTP {ev.status || 'ERR'} • ↑{ev.requestBytes}B ↓{ev.responseBytes}B
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="p-4 rounded-xl bg-[#f8f8f6] border border-[#eaeae5] space-y-2">
                 <div className="text-[11px] text-[#11161a] font-bold uppercase tracking-wider">
-                  Demo Payload Preview
+                  Commitment Comparison (Demo SHA-256 vs Compact persistentHash)
                 </div>
                 <pre className="text-[#374151] text-[11px] overflow-x-auto p-2 bg-white rounded-lg border border-[#eaeae5]">
 {JSON.stringify(
   {
     mode: 'local-demo',
-    operation: 'previewSnapshotCommitment',
-    commitment: previewCommitment,
-    timestamp: Date.now(),
-    demo_observations: {
-      raw_income_transmitted: false,
-      raw_debt_transmitted: false,
-      raw_dti_transmitted: false,
-      raw_salt_transmitted: false,
-      note: 'No request is made, so these are properties of the demo rather than measured traffic.',
-    },
+    demo_sha256_commitment: previewCommitment,
+    compact_persistent_hash: compactCommitment || 'unavailable',
+    captured_wire_requests: wireEvents.length,
+    sensitive_leaks_detected: wireEvents.filter((e) => e.sensitiveLeakDetected).length,
   },
   null,
   2

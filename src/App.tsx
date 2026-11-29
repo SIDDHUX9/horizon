@@ -811,6 +811,7 @@ export const App: React.FC = () => {
           {activeTab === 'lender' &&
             (productionReady ? (
               <ProductionCircuitPanel
+                focusSection="lender"
                 pools={pools}
                 loans={loans}
                 contractAddress={deploymentContractAddress}
@@ -837,6 +838,7 @@ export const App: React.FC = () => {
           {activeTab === 'borrower' &&
             (productionReady ? (
               <ProductionCircuitPanel
+                focusSection="borrower"
                 pools={pools}
                 loans={loans}
                 contractAddress={deploymentContractAddress}
@@ -866,6 +868,7 @@ export const App: React.FC = () => {
           {activeTab === 'loans' &&
             (productionReady ? (
               <ProductionCircuitPanel
+                focusSection="loans"
                 pools={pools}
                 loans={loans}
                 contractAddress={deploymentContractAddress}
@@ -893,6 +896,7 @@ export const App: React.FC = () => {
           {activeTab === 'liquidate' &&
             (productionReady ? (
               <ProductionCircuitPanel
+                focusSection="liquidate"
                 pools={pools}
                 loans={loans}
                 contractAddress={deploymentContractAddress}

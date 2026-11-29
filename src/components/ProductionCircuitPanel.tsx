@@ -1,6 +1,16 @@
-import React, { useState } from 'react';
-import { Activity, Coins, FileLock2, Landmark, Receipt, ShieldAlert } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  CheckCircle2,
+  Coins,
+  FileLock2,
+  Landmark,
+  Receipt,
+  ShieldAlert,
+  XCircle,
+} from 'lucide-react';
 import { explorerContractUrl } from '../services/explorerUrls';
+import { evaluateUnderwritingPreflight } from '../services/underwritingPreflight';
 import type {
   FinancialSnapshot,
   LendingPool,
@@ -15,6 +25,7 @@ interface ProductionCircuitPanelProps {
   readonly blockHeight: number;
   readonly userAddress: string;
   readonly userNightBalance: bigint;
+  readonly focusSection?: 'lender' | 'borrower' | 'loans' | 'liquidate';
   readonly onCreatePool: (params: {
     deposit_amount: bigint;
     min_income: bigint;
@@ -50,6 +61,16 @@ function formatUnits(value: bigint): string {
   });
 }
 
+function safeBigIntInput(value: string): bigint {
+  try {
+    const clean = value.trim();
+    if (!clean || !/^\d+$/.test(clean)) return 0n;
+    return BigInt(clean);
+  } catch {
+    return 0n;
+  }
+}
+
 const inputClass =
   'mt-1 w-full rounded-xl border border-[#d5d5cf] bg-white px-3 py-2 font-mono text-xs text-[#11161a] outline-none focus:border-[#11161a]';
 const buttonClass =
@@ -62,6 +83,7 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
   blockHeight,
   userAddress,
   userNightBalance,
+  focusSection,
   onCreatePool,
   onSnapshotSubmitted,
   onRequestLoan,
@@ -70,11 +92,13 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
 }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [lastTx, setLastTx] = useState<string | null>(null);
-  const [snapshotSalt, setSnapshotSalt] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [snapshotSalt, setSnapshotSalt] = useState<string>(() => randomHex32());
   const [snapshotIncome, setSnapshotIncome] = useState('60000');
   const [snapshotDebt, setSnapshotDebt] = useState('10000');
-  const [snapshotDti, setSnapshotDti] = useState('1667');
-  const [snapshotCollateral, setSnapshotCollateral] = useState('20000');
+  const [autoComputeRatios, setAutoComputeRatios] = useState(true);
+  const [manualDti, setManualDti] = useState('1667');
+  const [manualCollateral, setManualCollateral] = useState('15000');
   const [poolDeposit, setPoolDeposit] = useState('100000');
   const [poolMinIncome, setPoolMinIncome] = useState('50000');
   const [poolMaxDti, setPoolMaxDti] = useState('4000');
@@ -88,22 +112,86 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
   const [repayAmount, setRepayAmount] = useState('10000');
   const [liquidateLoanId, setLiquidateLoanId] = useState(loans[0]?.loan_id || '');
 
+  // Keep <select> values synchronized when on-chain pools/loans arrive asynchronously.
+  useEffect(() => {
+    if (pools.length > 0 && !pools.some((p) => p.pool_id === loanPoolId)) {
+      setLoanPoolId(pools[0].pool_id);
+    }
+  }, [pools, loanPoolId]);
+
+  useEffect(() => {
+    if (loans.length > 0 && !loans.some((l) => l.loan_id === repayLoanId)) {
+      setRepayLoanId(loans[0].loan_id);
+    }
+    if (loans.length > 0 && !loans.some((l) => l.loan_id === liquidateLoanId)) {
+      setLiquidateLoanId(loans[0].loan_id);
+    }
+  }, [loans, repayLoanId, liquidateLoanId]);
+
+  const computedDtiBps = useMemo(() => {
+    const inc = safeBigIntInput(snapshotIncome);
+    const debt = safeBigIntInput(snapshotDebt);
+    if (inc <= 0n) return 10000;
+    return Number((debt * 10000n) / inc);
+  }, [snapshotIncome, snapshotDebt]);
+
+  const computedCrBps = useMemo(() => {
+    const req = safeBigIntInput(loanAmount);
+    const col = safeBigIntInput(loanCollateral);
+    if (req <= 0n) return 0;
+    return Number((col * 10000n) / req);
+  }, [loanAmount, loanCollateral]);
+
+  const effectiveDti = autoComputeRatios ? computedDtiBps : Number(manualDti || '0');
+  const effectiveCr = autoComputeRatios ? computedCrBps : Number(manualCollateral || '0');
+
+  const currentSnapshot = (): FinancialSnapshot => ({
+    actual_income: safeBigIntInput(snapshotIncome),
+    existing_debt: safeBigIntInput(snapshotDebt),
+    computed_dti_ratio: effectiveDti,
+    computed_collateral_ratio: effectiveCr,
+    salt: snapshotSalt,
+  });
+
+  const selectedPool = useMemo(
+    () => pools.find((p) => p.pool_id === loanPoolId) || pools[0] || null,
+    [pools, loanPoolId]
+  );
+
+  const preflight = useMemo(() => {
+    if (!selectedPool) return null;
+    try {
+      return evaluateUnderwritingPreflight(
+        selectedPool,
+        {
+          actual_income: safeBigIntInput(snapshotIncome),
+          existing_debt: safeBigIntInput(snapshotDebt),
+          computed_dti_ratio: effectiveDti,
+          computed_collateral_ratio: effectiveCr,
+          salt: snapshotSalt,
+        },
+        safeBigIntInput(loanAmount),
+        safeBigIntInput(loanCollateral)
+      );
+    } catch {
+      return null;
+    }
+  }, [selectedPool, snapshotIncome, snapshotDebt, effectiveDti, effectiveCr, snapshotSalt, loanAmount, loanCollateral]);
+
   const run = async (label: string, action: () => Promise<void>) => {
     setBusy(label);
+    setErrorBanner(null);
     try {
       await action();
+    } catch (err: any) {
+      setErrorBanner(err?.message || `Circuit call ${label}() failed.`);
     } finally {
       setBusy(null);
     }
   };
 
-  const currentSnapshot = (): FinancialSnapshot => ({
-    actual_income: BigInt(snapshotIncome),
-    existing_debt: BigInt(snapshotDebt),
-    computed_dti_ratio: Number(snapshotDti),
-    computed_collateral_ratio: Number(snapshotCollateral),
-    salt: snapshotSalt || randomHex32(),
-  });
+  const highlightRing = (section: ProductionCircuitPanelProps['focusSection']) =>
+    focusSection === section ? 'ring-2 ring-[#11161a]/15 border-[#11161a]' : 'border-[#eaeae5]';
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -121,6 +209,7 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
           <div className="text-right text-xs font-mono text-[#707e8c]">
             <div>Block #{blockHeight || 'pending'}</div>
             <div>Available: {formatUnits(userNightBalance)} NIGHT</div>
+            <div>Pools: {pools.length} • Loans: {loans.length}</div>
           </div>
         </div>
         <div className="p-4 rounded-2xl bg-[#f8f8f6] border border-[#eaeae5] flex flex-wrap items-center justify-between gap-3">
@@ -139,6 +228,11 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
             View on Explorer
           </a>
         </div>
+        {errorBanner && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-mono text-rose-900 break-all">
+            {errorBanner}
+          </div>
+        )}
         {lastTx && (
           <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-mono text-emerald-900 break-all">
             Last submitted transaction: {lastTx}. Confirm settlement on the indexer before treating it as final.
@@ -148,17 +242,17 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <form
-          className="p-6 rounded-3xl bg-white border border-[#eaeae5] shadow-sm space-y-4"
+          className={`p-6 rounded-3xl bg-white border shadow-sm space-y-4 ${highlightRing('lender')}`}
           onSubmit={(event) => {
             event.preventDefault();
             void run('createLendingPool', async () => {
               await onCreatePool({
-                deposit_amount: BigInt(poolDeposit),
-                min_income: BigInt(poolMinIncome),
+                deposit_amount: safeBigIntInput(poolDeposit),
+                min_income: safeBigIntInput(poolMinIncome),
                 max_debt_to_income_bps: Number(poolMaxDti),
                 min_collateral_ratio_bps: Number(poolMinCollateral),
                 interest_rate_bps: Number(poolInterest),
-                term_duration: BigInt(poolTermDays) * 86400n,
+                term_duration: safeBigIntInput(poolTermDays) * 86400n,
               });
             });
           }}
@@ -180,7 +274,7 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
         </form>
 
         <form
-          className="p-6 rounded-3xl bg-white border border-[#eaeae5] shadow-sm space-y-4"
+          className={`p-6 rounded-3xl bg-white border shadow-sm space-y-4 ${highlightRing('borrower')}`}
           onSubmit={(event) => {
             event.preventDefault();
             void run('submitFinancialSnapshot', async () => {
@@ -191,17 +285,43 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
             });
           }}
         >
-          <h2 className="font-serif text-xl text-[#11161a] flex items-center gap-2">
-            <FileLock2 className="w-4 h-4" /> Submit snapshot commitment
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-serif text-xl text-[#11161a] flex items-center gap-2">
+              <FileLock2 className="w-4 h-4" /> Submit snapshot commitment
+            </h2>
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#525f6c] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoComputeRatios}
+                onChange={(e) => setAutoComputeRatios(e.target.checked)}
+              />
+              Auto ratios
+            </label>
+          </div>
           <p className="text-xs text-[#525f6c]">
-            Values stay in encrypted private state. Only the commitment is published.
+            Values stay in encrypted private state. Only the Compact <code>persistentHash</code> commitment is published.
           </p>
           <div className="grid grid-cols-2 gap-3">
             <label className="text-xs">Actual income<input className={inputClass} value={snapshotIncome} onChange={(e) => setSnapshotIncome(e.target.value)} /></label>
             <label className="text-xs">Existing debt<input className={inputClass} value={snapshotDebt} onChange={(e) => setSnapshotDebt(e.target.value)} /></label>
-            <label className="text-xs">DTI (bps)<input className={inputClass} value={snapshotDti} onChange={(e) => setSnapshotDti(e.target.value)} /></label>
-            <label className="text-xs">Collateral ratio (bps)<input className={inputClass} value={snapshotCollateral} onChange={(e) => setSnapshotCollateral(e.target.value)} /></label>
+            <label className="text-xs">
+              DTI (bps)
+              <input
+                className={inputClass}
+                value={autoComputeRatios ? String(computedDtiBps) : manualDti}
+                disabled={autoComputeRatios}
+                onChange={(e) => setManualDti(e.target.value)}
+              />
+            </label>
+            <label className="text-xs">
+              Collateral ratio (bps)
+              <input
+                className={inputClass}
+                value={autoComputeRatios ? String(computedCrBps) : manualCollateral}
+                disabled={autoComputeRatios}
+                onChange={(e) => setManualCollateral(e.target.value)}
+              />
+            </label>
           </div>
           <button className={buttonClass} disabled={busy !== null}>
             {busy === 'submitFinancialSnapshot' ? 'Submitting…' : 'Submit submitFinancialSnapshot'}
@@ -209,15 +329,15 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
         </form>
 
         <form
-          className="p-6 rounded-3xl bg-white border border-[#eaeae5] shadow-sm space-y-4"
+          className={`p-6 rounded-3xl bg-white border shadow-sm space-y-4 ${highlightRing('borrower')}`}
           onSubmit={(event) => {
             event.preventDefault();
             void run('requestLoan', async () => {
               const trace = await onRequestLoan({
                 pool_id: loanPoolId,
                 borrower: userAddress,
-                requested_amount: BigInt(loanAmount),
-                collateral_deposit: BigInt(loanCollateral),
+                requested_amount: safeBigIntInput(loanAmount),
+                collateral_deposit: safeBigIntInput(loanCollateral),
                 snapshot_witness: currentSnapshot(),
               });
               setLastTx(trace.tx_hash || null);
@@ -231,7 +351,9 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
             Pool
             <select className={inputClass} value={loanPoolId} onChange={(e) => setLoanPoolId(e.target.value)}>
               {pools.map((pool) => (
-                <option key={pool.pool_id} value={pool.pool_id}>{pool.pool_id.slice(0, 12)}…</option>
+                <option key={pool.pool_id} value={pool.pool_id}>
+                  {pool.pool_id.slice(0, 12)}… (Liq: {pool.pool_liquidity.toString()} | APR: {(pool.interest_rate_bps / 100).toFixed(2)}%)
+                </option>
               ))}
             </select>
           </label>
@@ -239,6 +361,36 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
             <label className="text-xs">Requested amount<input className={inputClass} value={loanAmount} onChange={(e) => setLoanAmount(e.target.value)} /></label>
             <label className="text-xs">Collateral deposit<input className={inputClass} value={loanCollateral} onChange={(e) => setLoanCollateral(e.target.value)} /></label>
           </div>
+
+          {preflight && (
+            <div className="p-3.5 rounded-2xl bg-[#f8f8f6] border border-[#eaeae5] space-y-2 text-xs">
+              <div className="flex items-center justify-between font-semibold text-[#11161a]">
+                <span>Local ZK Pre-Flight Audit</span>
+                <span className={preflight.eligible ? 'text-emerald-700' : 'text-rose-700'}>
+                  {preflight.eligible ? 'All Checks Pass' : 'Will Fail Circuit'}
+                </span>
+              </div>
+              <div className="space-y-1">
+                {preflight.checks.map((check) => (
+                  <div key={check.id} className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="flex items-center gap-1.5 text-[#424c56]">
+                      {check.passed ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                      )}
+                      <span>{check.label}</span>
+                    </span>
+                    <span className="font-mono text-[#707e8c] truncate">{check.detail}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="pt-1 border-t border-[#eaeae5] font-mono text-[10px] text-[#707e8c] break-all">
+                Compact persistentHash: {preflight.commitment}
+              </div>
+            </div>
+          )}
+
           <button className={buttonClass} disabled={busy !== null || pools.length === 0}>
             {busy === 'requestLoan' ? 'Submitting…' : 'Submit requestLoan'}
           </button>
@@ -246,11 +398,11 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
 
         <div className="space-y-6">
           <form
-            className="p-6 rounded-3xl bg-white border border-[#eaeae5] shadow-sm space-y-4"
+            className={`p-6 rounded-3xl bg-white border shadow-sm space-y-4 ${highlightRing('loans')}`}
             onSubmit={(event) => {
               event.preventDefault();
               void run('repayLoan', async () => {
-                await onRepayLoan(repayLoanId, BigInt(repayAmount));
+                await onRepayLoan(repayLoanId, safeBigIntInput(repayAmount));
               });
             }}
           >
@@ -261,7 +413,9 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
               Loan
               <select className={inputClass} value={repayLoanId} onChange={(e) => setRepayLoanId(e.target.value)}>
                 {loans.map((loan) => (
-                  <option key={loan.loan_id} value={loan.loan_id}>{loan.loan_id.slice(0, 12)}…</option>
+                  <option key={loan.loan_id} value={loan.loan_id}>
+                    {loan.loan_id.slice(0, 12)}… ({loan.status} | Repaid {loan.total_repaid.toString()}/{loan.loan_amount.toString()})
+                  </option>
                 ))}
               </select>
             </label>
@@ -272,7 +426,7 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
           </form>
 
           <form
-            className="p-6 rounded-3xl bg-white border border-[#eaeae5] shadow-sm space-y-4"
+            className={`p-6 rounded-3xl bg-white border shadow-sm space-y-4 ${highlightRing('liquidate')}`}
             onSubmit={(event) => {
               event.preventDefault();
               void run('liquidate', async () => {
@@ -287,7 +441,9 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
               Loan
               <select className={inputClass} value={liquidateLoanId} onChange={(e) => setLiquidateLoanId(e.target.value)}>
                 {loans.map((loan) => (
-                  <option key={loan.loan_id} value={loan.loan_id}>{loan.loan_id.slice(0, 12)}…</option>
+                  <option key={loan.loan_id} value={loan.loan_id}>
+                    {loan.loan_id.slice(0, 12)}… ({loan.status} | Collateral {loan.collateral_locked.toString()})
+                  </option>
                 ))}
               </select>
             </label>
