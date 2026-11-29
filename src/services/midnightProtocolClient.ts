@@ -12,7 +12,7 @@ import { ContractState } from '@midnight-ntwrk/compact-runtime';
 import { fetchZkConfigProvider } from '@midnight-ntwrk/midnight-js-fetch-zk-config-provider';
 import { indexerPublicDataProvider } from '@midnight-ntwrk/midnight-js-indexer-public-data-provider';
 import { levelPrivateStateProvider } from '@midnight-ntwrk/midnight-js-level-private-state-provider';
-import { findDeployedContract } from '@midnight-ntwrk/midnight-js-contracts';
+import { deployContract, findDeployedContract } from '@midnight-ntwrk/midnight-js-contracts';
 import {
   createLedger9MidnightProvider,
   createLedger9ProofProvider,
@@ -84,6 +84,12 @@ export interface HorizonCallResult {
   readonly status: string;
 }
 
+export interface HorizonDeployResult {
+  readonly contractAddress: string;
+  readonly txId: string;
+  readonly blockHeight?: number;
+}
+
 /** Public ledger state decoded from the verified on-chain contract. */
 export interface HorizonOnChainState {
   readonly pools: LendingPool[];
@@ -135,7 +141,55 @@ export class MidnightProtocolClient {
   static async connect(config: HorizonClientConfig): Promise<MidnightProtocolClient> {
     // Hard gate: no verified deployment, no circuit client.
     const contractAddress = assertVerifiedDeployment(config.networkId);
+    const providers = await MidnightProtocolClient.buildProviders(config);
 
+    const client = new MidnightProtocolClient(
+      providers,
+      makeCompiledContract(),
+      contractAddress
+    );
+    await client.attach();
+    return client;
+  }
+
+  /**
+   * Executes a real on-chain contract deployment using the connected wallet
+   * (proving via the wallet/proof server, balancing fees, and broadcasting).
+   * After broadcast, run `npm run confirm:deployment` to verify on the indexer.
+   */
+  static async deploy(config: HorizonClientConfig): Promise<HorizonDeployResult> {
+    const providers = await MidnightProtocolClient.buildProviders(config);
+    try {
+      const deployed = (await deployContract(providers as never, {
+        compiledContract: makeCompiledContract(),
+        privateStateId: HORIZON_PRIVATE_STATE_ID,
+        initialPrivateState: EMPTY_HORIZON_PRIVATE_STATE,
+      } as never)) as unknown as {
+        deployTxData?: {
+          public?: {
+            contractAddress?: string;
+            txId?: Uint8Array | string;
+            blockHeight?: number;
+          };
+        };
+      };
+      const pub = deployed?.deployTxData?.public;
+      const rawAddr = pub?.contractAddress;
+      const rawTx = pub?.txId;
+      if (!rawAddr) {
+        throw new Error('Deployment succeeded but returned no contract address.');
+      }
+      return {
+        contractAddress: rawAddr.replace(/^0x/i, '').toLowerCase(),
+        txId: typeof rawTx === 'string' ? rawTx : rawTx ? toHex(rawTx) : 'unknown',
+        blockHeight: pub?.blockHeight,
+      };
+    } finally {
+      void (providers.publicDataProvider as { dispose?: () => Promise<void> }).dispose?.();
+    }
+  }
+
+  private static async buildProviders(config: HorizonClientConfig): Promise<HorizonProviders> {
     const artifactUrl = config.contractArtifactUrl || '/contracts';
     const zkConfigProvider = fetchZkConfigProvider<CircuitId>({
       baseURL: new URL(artifactUrl, globalThis.location?.href || 'http://localhost/').toString(),
@@ -213,7 +267,7 @@ export class MidnightProtocolClient {
       return id;
     });
 
-    const providers: HorizonProviders = {
+    return {
       privateStateProvider,
       publicDataProvider,
       zkConfigProvider,
@@ -225,14 +279,6 @@ export class MidnightProtocolClient {
         ttlSeconds: config.ttlSeconds ?? 600,
       },
     };
-
-    const client = new MidnightProtocolClient(
-      providers,
-      makeCompiledContract(),
-      contractAddress
-    );
-    await client.attach();
-    return client;
   }
 
   private async attach() {

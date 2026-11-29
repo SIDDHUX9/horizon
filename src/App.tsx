@@ -31,7 +31,7 @@ import { MidnightLiveIndexer } from './services/midnightLiveIndexer';
 import { getRuntimeMode, assertDemoMode, RuntimeMode } from './services/runtimeMode';
 import { getDeploymentRecord, isDeploymentVerified } from './services/deploymentGate';
 import { explorerTransactionUrl } from './services/explorerUrls';
-import type { MidnightProtocolClient } from './services/midnightProtocolClient';
+import type { HorizonDeployResult, MidnightProtocolClient } from './services/midnightProtocolClient';
 import {
   addressToBytes32,
   randomBytes32,
@@ -338,6 +338,27 @@ export const App: React.FC = () => {
       );
     }
     return protocolClient;
+  };
+
+  const handleDeployViaWallet = async (password: string): Promise<HorizonDeployResult> => {
+    if (!laceSession) {
+      setWalletModalOpen(true);
+      throw new Error('Connect your Midnight Lace wallet before deploying.');
+    }
+    if (!laceSession.config?.indexerUri) {
+      throw new Error('Connected Lace wallet did not return an indexer configuration.');
+    }
+    const canonical = toCanonicalNetworkId(laceSession.config.networkId || selectedNetwork);
+    const { MidnightProtocolClient } = await import('./services/midnightProtocolClient');
+    const deployed = await MidnightProtocolClient.deploy({
+      walletApi: laceSession.api,
+      networkId: canonical,
+      walletConfig: laceSession.config,
+      accountId: laceSession.unshieldedAddress,
+      privateStatePasswordProvider: async () => password,
+    });
+    showToast(`Deployment submitted! Contract ${deployed.contractAddress.slice(0, 12)}...`, 'success');
+    return deployed;
   };
 
   const refreshState = () => {
@@ -854,7 +875,12 @@ export const App: React.FC = () => {
                 userNightBalance={userNightBalance}
               />
             ) : (
-              <ProtocolOfflinePanel circuit="createLendingPool" />
+              <ProtocolOfflinePanel
+                circuit="createLendingPool"
+                walletConnected={walletConnected}
+                onOpenWalletModal={() => setWalletModalOpen(true)}
+                onDeployViaWallet={handleDeployViaWallet}
+              />
             ))}
 
           {activeTab === 'borrower' &&
@@ -884,7 +910,12 @@ export const App: React.FC = () => {
                 borrowerAddress={userAddress || ''}
               />
             ) : (
-              <ProtocolOfflinePanel circuit="submitFinancialSnapshot / requestLoan" />
+              <ProtocolOfflinePanel
+                circuit="submitFinancialSnapshot / requestLoan"
+                walletConnected={walletConnected}
+                onOpenWalletModal={() => setWalletModalOpen(true)}
+                onDeployViaWallet={handleDeployViaWallet}
+              />
             ))}
 
           {activeTab === 'loans' &&
@@ -912,7 +943,12 @@ export const App: React.FC = () => {
                 currentTime={currentTime}
               />
             ) : (
-              <ProtocolOfflinePanel circuit="repayLoan" />
+              <ProtocolOfflinePanel
+                circuit="repayLoan"
+                walletConnected={walletConnected}
+                onOpenWalletModal={() => setWalletModalOpen(true)}
+                onDeployViaWallet={handleDeployViaWallet}
+              />
             ))}
 
           {activeTab === 'liquidate' &&
@@ -939,7 +975,12 @@ export const App: React.FC = () => {
                 onLiquidate={handleLiquidate}
               />
             ) : (
-              <ProtocolOfflinePanel circuit="liquidate" />
+              <ProtocolOfflinePanel
+                circuit="liquidate"
+                walletConnected={walletConnected}
+                onOpenWalletModal={() => setWalletModalOpen(true)}
+                onDeployViaWallet={handleDeployViaWallet}
+              />
             ))}
 
           {activeTab === 'credit' && (
