@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Loan, LoanStatus } from '../types/horizon';
 import { formatNight, formatBps } from '../contracts/horizonSimulator';
+import { calculateTermElapsedPct } from '../services/loanMath';
 
 interface LiquidationTerminalProps {
   loans: Loan[];
@@ -30,7 +31,10 @@ export const LiquidationTerminal: React.FC<LiquidationTerminalProps> = ({
   const [msg, setMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const activeLoans = loans.filter((l) => l.status === LoanStatus.ACTIVE);
+  const activeLoans = [...loans.filter((l) => l.status === LoanStatus.ACTIVE)].sort((a, b) =>
+    a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : 0
+  );
+  const pastDueCount = activeLoans.filter((l) => currentTime > l.due_date).length;
   const liquidatedLoans = loans.filter((l) => l.status === LoanStatus.LIQUIDATED);
 
   const handleLiquidate = async (loanId: string) => {
@@ -115,7 +119,12 @@ export const LiquidationTerminal: React.FC<LiquidationTerminalProps> = ({
             <AlertTriangle className="w-4 h-4 text-amber-600" />
             <span>Active Loans Audit ({activeLoans.length})</span>
           </h3>
-          <span className="text-xs font-mono text-[#707e8c]">{activeLoans.length} active positions</span>
+          <div className="flex items-center gap-3 text-xs font-mono">
+            <span className={pastDueCount > 0 ? 'text-rose-700 font-bold' : 'text-emerald-700'}>
+              {pastDueCount} past due
+            </span>
+            <span className="text-[#707e8c]">{activeLoans.length} active positions</span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4">
@@ -127,6 +136,7 @@ export const LiquidationTerminal: React.FC<LiquidationTerminalProps> = ({
             activeLoans.map((loan) => {
               const isPastDue = currentTime > loan.due_date;
               const remainingSeconds = Number(loan.due_date - currentTime);
+              const elapsedPct = calculateTermElapsedPct(loan.start_time, loan.due_date, currentTime);
               const dueDateObj = new Date(Number(loan.due_date) * 1000);
 
               return (
@@ -176,6 +186,21 @@ export const LiquidationTerminal: React.FC<LiquidationTerminalProps> = ({
                         <span className={`font-semibold text-xs mt-0.5 block ${isPastDue ? 'text-rose-700 font-bold' : 'text-[#11161a]'}`}>
                           {dueDateObj.toLocaleString()}
                         </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1 font-mono text-[11px]">
+                      <div className="flex justify-between text-[#707e8c]">
+                        <span>Term Elapsed</span>
+                        <span className={isPastDue ? 'text-rose-700 font-bold' : 'text-[#11161a]'}>
+                          {elapsedPct.toFixed(0)}%
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-[#eaeae5] overflow-hidden">
+                        <div
+                          className={isPastDue ? 'h-full bg-rose-600' : 'h-full bg-[#11161a]'}
+                          style={{ width: `${elapsedPct}%` }}
+                        />
                       </div>
                     </div>
                   </div>
@@ -229,7 +254,7 @@ export const LiquidationTerminal: React.FC<LiquidationTerminalProps> = ({
                   <span className="text-[#707e8c]">{loan.loan_id.slice(0, 16)}...</span>
                 </div>
                 <div className="text-[#11161a] font-sans text-xs">
-                  Principal: <strong className="font-mono">{formatNight(loan.loan_amount)}</strong> • Collateral Seized: <strong className="font-mono text-rose-700">{formatNight(loan.collateral_locked)}</strong>
+                  Principal: <strong className="font-mono">{formatNight(loan.loan_amount)}</strong> • Escrow Remaining: <strong className="font-mono text-rose-700">{formatNight(loan.collateral_locked)}</strong> (Swept to Pool)
                 </div>
                 <div className="text-[11px] text-[#707e8c] font-sans">
                   Collateral transferred to pool liquidity to reimburse lenders and maintain protocol solvency.
