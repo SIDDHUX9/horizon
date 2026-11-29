@@ -7,9 +7,9 @@ import { LoanDetailTerminal } from './components/LoanDetailTerminal';
 import { LiquidationTerminal } from './components/LiquidationTerminal';
 import { TransparencyExplorer } from './components/TransparencyExplorer';
 import { ContractCodeViewer } from './components/ContractCodeViewer';
-import { 
-  horizon, 
-  formatNight 
+import {
+  horizon,
+  formatNight
 } from './contracts/horizonSimulator';
 import { EditorialLandingPage } from './components/EditorialLandingPage';
 import { WhitepaperPage } from './components/WhitepaperPage';
@@ -21,9 +21,9 @@ import { ProductionCircuitPanel } from './components/ProductionCircuitPanel';
 import { ProtocolOfflinePanel } from './components/ProtocolOfflinePanel';
 import { CreditProfileView } from './components/CreditProfileView';
 import { networkWireAuditor } from './services/networkAudit';
-import { 
-  getAvailableMidnightWallets, 
-  connectLaceWallet, 
+import {
+  getAvailableMidnightWallets,
+  connectLaceWallet,
   DiscoveredWallet,
   LaceConnectedSession
 } from './services/laceWallet';
@@ -37,18 +37,18 @@ import {
   randomBytes32,
   hexToBytes,
 } from './services/ids';
-import { 
-  getCurrentRoute, 
-  navigateToRoute, 
-  ProtocolRoute 
+import {
+  getCurrentRoute,
+  navigateToRoute,
+  ProtocolRoute
 } from './services/router';
-import { 
-  LendingPool, 
-  Loan, 
-  RepaymentEvent, 
-  FinancialSnapshot, 
-  ZKProofTrace, 
-  ExplorerTransaction 
+import {
+  LendingPool,
+  Loan,
+  RepaymentEvent,
+  FinancialSnapshot,
+  ZKProofTrace,
+  ExplorerTransaction
 } from './types/horizon';
 
 /** Wallet configuration reports display names; the deployment record uses canonical IDs. */
@@ -267,6 +267,24 @@ export const App: React.FC = () => {
     setPasswordModalOpen(false);
     setPrivateStateError(null);
     showToast('Wallet disconnected; private-state password cleared.', 'info');
+  };
+
+  const handleConnectSandboxWallet = () => {
+    assertDemoMode('Sandbox wallet session', runtimeMode);
+    const sandboxAddress =
+      '0x7a3b9c1d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b';
+    setLaceSession(null);
+    setUserAddress(sandboxAddress);
+    setShieldedAddress(undefined);
+    setDustBalance(undefined);
+    setDustCap(undefined);
+    setNetworkId('Sandbox (Simulated)');
+    setIndexerUri(undefined);
+    setWalletConnected(true);
+    setUserNightBalance(250000n);
+    setWalletModalOpen(false);
+    setCurrentCommitment(horizon.getBorrowerSnapshotCommitment(sandboxAddress));
+    showToast('Connected simulated Sandbox test wallet (250,000 NIGHT).', 'info');
   };
 
   const unlockPrivateState = async () => {
@@ -649,6 +667,8 @@ export const App: React.FC = () => {
           selectedNetwork={selectedNetwork}
           onSelectNetwork={setSelectedNetwork}
           onDisconnect={handleDisconnectLace}
+          runtimeMode={runtimeMode}
+          onConnectSandboxWallet={runtimeMode === 'demo' ? handleConnectSandboxWallet : undefined}
         />
 
         <PrivateStatePasswordModal
@@ -669,13 +689,12 @@ export const App: React.FC = () => {
         {toast && (
           <div className="fixed bottom-6 right-6 z-50 animate-bounce">
             <div
-              className={`px-4 py-3 rounded-xl shadow-2xl border text-xs font-mono font-semibold flex items-center gap-2 ${
-                toast.type === 'success'
-                  ? 'bg-emerald-950/90 text-emerald-300 border-emerald-500/40'
-                  : toast.type === 'error'
+              className={`px-4 py-3 rounded-xl shadow-2xl border text-xs font-mono font-semibold flex items-center gap-2 ${toast.type === 'success'
+                ? 'bg-emerald-950/90 text-emerald-300 border-emerald-500/40'
+                : toast.type === 'error'
                   ? 'bg-rose-950/90 text-rose-300 border-rose-500/40'
                   : 'bg-cyan-950/90 text-cyan-300 border-cyan-500/40'
-              }`}
+                }`}
             >
               <span>{toast.type === 'success' ? '⚡' : toast.type === 'error' ? '⚠️' : 'ℹ️'}</span>
               <span>{toast.message}</span>
@@ -712,6 +731,8 @@ export const App: React.FC = () => {
           selectedNetwork={selectedNetwork}
           onSelectNetwork={setSelectedNetwork}
           onDisconnect={handleDisconnectLace}
+          runtimeMode={runtimeMode}
+          onConnectSandboxWallet={runtimeMode === 'demo' ? handleConnectSandboxWallet : undefined}
         />
 
         <PrivateStatePasswordModal
@@ -732,13 +753,12 @@ export const App: React.FC = () => {
         {toast && (
           <div className="fixed bottom-6 right-6 z-50 animate-fadeIn">
             <div
-              className={`px-4 py-3 rounded-2xl shadow-xl border text-xs font-mono font-semibold flex items-center gap-2.5 bg-white ${
-                toast.type === 'success'
-                  ? 'text-emerald-800 border-emerald-200'
-                  : toast.type === 'error'
+              className={`px-4 py-3 rounded-2xl shadow-xl border text-xs font-mono font-semibold flex items-center gap-2.5 bg-white ${toast.type === 'success'
+                ? 'text-emerald-800 border-emerald-200'
+                : toast.type === 'error'
                   ? 'text-rose-800 border-rose-200'
                   : 'text-[#11161a] border-[#eaeae5]'
-              }`}
+                }`}
             >
               <span>{toast.type === 'success' ? '⚡' : toast.type === 'error' ? '⚠️' : 'ℹ️'}</span>
               <span>{toast.message}</span>
@@ -786,6 +806,8 @@ export const App: React.FC = () => {
         selectedNetwork={selectedNetwork}
         onSelectNetwork={setSelectedNetwork}
         onDisconnect={handleDisconnectLace}
+        runtimeMode={runtimeMode}
+        onConnectSandboxWallet={runtimeMode === 'demo' ? handleConnectSandboxWallet : undefined}
       />
 
       <PrivateStatePasswordModal
@@ -954,13 +976,12 @@ export const App: React.FC = () => {
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 animate-fadeIn">
           <div
-            className={`px-4 py-3 rounded-2xl shadow-xl border text-xs font-mono font-semibold flex items-center gap-2.5 bg-white ${
-              toast.type === 'success'
-                ? 'text-emerald-800 border-emerald-200'
-                : toast.type === 'error'
+            className={`px-4 py-3 rounded-2xl shadow-xl border text-xs font-mono font-semibold flex items-center gap-2.5 bg-white ${toast.type === 'success'
+              ? 'text-emerald-800 border-emerald-200'
+              : toast.type === 'error'
                 ? 'text-rose-800 border-rose-200'
                 : 'text-[#11161a] border-[#eaeae5]'
-            }`}
+              }`}
           >
             <span>{toast.type === 'success' ? '⚡' : toast.type === 'error' ? '⚠️' : 'ℹ️'}</span>
             <span>{toast.message}</span>
@@ -972,7 +993,7 @@ export const App: React.FC = () => {
       <footer className="border-t border-[#eaeae5] bg-[#fbfbf9] py-8 text-xs text-[#525f6c]">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span 
+            <span
               onClick={() => handleNavigate('landing')}
               className="font-extrabold tracking-[0.18em] text-[#11161a] uppercase cursor-pointer text-sm hover:opacity-80 transition"
             >

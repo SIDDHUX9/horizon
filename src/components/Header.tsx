@@ -89,7 +89,7 @@ export const Header: React.FC<HeaderProps> = ({
                 runtimeMode === 'demo' ? 'text-amber-700' : 'text-rose-700'
               }`}
             >
-              {runtimeMode === 'demo' ? 'Demo State' : 'Protocol Offline'}
+              {runtimeMode === 'demo' ? 'Sandbox (Simulated)' : 'Live Mode (Offline)'}
             </span>
           </div>
         </div>

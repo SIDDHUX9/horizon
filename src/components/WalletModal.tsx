@@ -14,6 +14,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import type { DiscoveredWallet } from '../services/laceWallet';
+import type { RuntimeMode } from '../services/runtimeMode';
 import { formatNight } from '../contracts/horizonSimulator';
 
 interface WalletModalProps {
@@ -33,6 +34,8 @@ interface WalletModalProps {
   selectedNetwork: string;
   onSelectNetwork: (network: string) => void;
   onDisconnect: () => void;
+  runtimeMode?: RuntimeMode;
+  onConnectSandboxWallet?: () => void;
 }
 
 export const WalletModal: React.FC<WalletModalProps> = ({
@@ -52,6 +55,8 @@ export const WalletModal: React.FC<WalletModalProps> = ({
   selectedNetwork,
   onSelectNetwork,
   onDisconnect,
+  runtimeMode = 'production',
+  onConnectSandboxWallet,
 }) => {
   if (!isOpen) return null;
 
@@ -244,6 +249,28 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                     <span>Re-scan</span>
                   </button>
                 </div>
+              </div>
+            )}
+
+            {/* Optional Interactive Sandbox Account (strictly gated to demo mode) */}
+            {runtimeMode === 'demo' && onConnectSandboxWallet && (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold">Interactive Sandbox Account (Simulated)</span>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-200/70 text-[10px] font-mono font-bold">
+                    250,000 NIGHT (SIM)
+                  </span>
+                </div>
+                <p className="text-[11px] text-amber-900 leading-relaxed">
+                  No Lace extension needed in Sandbox mode. Connect a simulated local test account to walk through pools, snapshots, loans, and liquidations.
+                </p>
+                <button
+                  type="button"
+                  onClick={onConnectSandboxWallet}
+                  className="w-full py-2 rounded-full bg-amber-950 hover:bg-black text-white text-xs font-bold transition shadow-xs"
+                >
+                  Use Sandbox Test Wallet →
+                </button>
               </div>
             )}
 

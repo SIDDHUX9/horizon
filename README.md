@@ -26,7 +26,7 @@ Horizon is currently a **prototype with real protocol artifacts and a browser de
 | Live indexer reads | Real REST calls to the Midnight Preview indexer. |
 | Artifact serving | Dev middleware and production build copy artifacts to `/contracts/`; manifest hash is pinned in the client. |
 | Browser contract client | Midnight.js 5 client with all five circuit wrappers; constructed only after deployment verification. |
-| Runtime mode | Production is the default. Simulator is reachable only via `?demo=1`, `VITE_DEMO_MODE=true`, or the explicit banner toggle. |
+| Runtime mode | Production is the default. Interactive Sandbox (simulator) is an explicit opt-in via `?demo=1`, `VITE_DEMO_MODE=true`, or the **Enter Sandbox** banner button. |
 | Private state | Password-protected browser-local store; password stays in session memory and is never logged. |
 | Web application ledger | **Browser-local simulation in demo mode only.** Production mode shows an offline panel and does not read demo `localStorage`. |
 | On-chain deployment | **Not deployed.** Previous address/tx claims failed live verification. |
@@ -159,7 +159,7 @@ This runs TypeScript checking, artifact verification, unit tests, and a producti
 npm run dev
 ```
 
-Open <http://localhost:5173>. The default experience is **production mode**: no verified deployment exists, protocol forms are replaced by an offline panel, and circuit calls are disabled. To use the browser-local demonstration, add `?demo=1` to the URL or set `VITE_DEMO_MODE=true` in a local `.env` file (see `.env.example`). Demo mode never submits transactions.
+Open <http://localhost:5173>. The default experience is **production mode**: no verified deployment exists, live circuit forms are replaced by an offline panel, and real on-chain circuit calls are disabled. To try the browser-local Interactive Sandbox (including on Docker/preview builds), click **Launch Interactive Sandbox** / **Enter Sandbox**, add `?demo=1` to the URL, or set `VITE_DEMO_MODE=true` in a local `.env` file (see `.env.example`). Sandbox mode never submits real on-chain transactions.
 
 Compiled artifacts are served under `/contracts/` by the Vite dev middleware and copied into `dist/contracts/` during `npm run build`, so the production client can load the exact pinned manifest, keys, and ZKIR. Browser-side chain reads and explorer links default to Preview; set `VITE_INDEXER_URL` and `VITE_EXPLORER_URL` in a local `.env` for another network. Contract calls continue to use the indexer supplied by the connected wallet.
 

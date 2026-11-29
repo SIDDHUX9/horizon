@@ -8,20 +8,19 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(dir, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('production builds cannot enter demo mode; development demo is explicit opt-in', () => {
+test('production mode is default; interactive sandbox is explicit opt-in', () => {
   const source = read('src/services/runtimeMode.ts');
-  assert.match(source, /if \(!isDemoAllowed\(\)\) return 'production';/);
-  assert.match(source, /return import\.meta\.env\.DEV;/);
   assert.match(source, /VITE_DEMO_MODE === 'true'/);
   assert.match(source, /hasExplicitDemoFlag\(\) \? 'demo' : 'production'/);
   assert.match(source, /params\.get\('demo'\)/);
+  assert.match(source, /if \(queryFlag === '0' \|\| queryFlag === 'false'\) return false;/);
 });
 
-test('production banner is non-dismissible and has no demo toggle', () => {
+test('status banner is non-dismissible when not deployed and distinguishes sandbox from live mode', () => {
   const banner = read('src/components/DemoModeBanner.tsx');
-  assert.ok(banner.includes('if (dismissed && demoAllowed) return null;'));
-  assert.equal((banner.match(/\{demoAllowed && \(/g) || []).length, 2);
-  assert.ok(banner.includes('Production build: demo simulation is disabled.'));
+  assert.ok(banner.includes("isDemo ? 'Interactive Sandbox (Simulated)' : 'Protocol Not Live'"));
+  assert.ok(banner.includes('isDeploymentVerified()'));
+  assert.ok(!banner.includes('Dismiss banner'));
 });
 
 test('demo simulator is constructed only when a demo handler uses it', () => {
@@ -35,6 +34,7 @@ test('production circuit handlers cannot silently use the simulator', () => {
   const app = read('src/App.tsx');
   const requiredAssertions = [
     'assertDemoMode(\'Demo ledger refresh\', runtimeMode)',
+    'assertDemoMode(\'Sandbox wallet session\', runtimeMode)',
     'assertDemoMode(\'Simulated pool creation\', runtimeMode)',
     'assertDemoMode(\'Simulated snapshot submission\', runtimeMode)',
     'assertDemoMode(\'Simulated loan request\', runtimeMode)',
