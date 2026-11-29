@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { explorerContractUrl } from '../services/explorerUrls';
 import { formatProviderError } from '../services/errorFormat';
+import { calculateProtocolMetrics } from '../services/portfolioAnalytics';
+import { validateCreatePoolInput } from '../services/poolValidation';
 import { evaluateUnderwritingPreflight } from '../services/underwritingPreflight';
 import type {
   FinancialSnapshot,
@@ -191,6 +193,24 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
     }
   };
 
+  const protocolMetrics = useMemo(
+    () => calculateProtocolMetrics(pools, loans),
+    [pools, loans]
+  );
+
+  const poolFormValidation = useMemo(
+    () =>
+      validateCreatePoolInput({
+        depositAmount: safeBigIntInput(poolDeposit),
+        minIncome: safeBigIntInput(poolMinIncome),
+        maxDtiBps: Number(poolMaxDti),
+        minCollateralRatioBps: Number(poolMinCollateral),
+        interestRateBps: Number(poolInterest),
+        termDurationSeconds: safeBigIntInput(poolTermDays) * 86400n,
+      }),
+    [poolDeposit, poolMinIncome, poolMaxDti, poolMinCollateral, poolInterest, poolTermDays]
+  );
+
   const highlightRing = (section: ProductionCircuitPanelProps['focusSection']) =>
     focusSection === section ? 'ring-2 ring-[#11161a]/15 border-[#11161a]' : 'border-[#eaeae5]';
 
@@ -210,7 +230,25 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
           <div className="text-right text-xs font-mono text-[#707e8c]">
             <div>Block #{blockHeight || 'pending'}</div>
             <div>Available: {formatUnits(userNightBalance)} NIGHT</div>
-            <div>Pools: {pools.length} • Loans: {loans.length}</div>
+            <div>Pools: {protocolMetrics.poolCount} • Active Loans: {protocolMetrics.activeLoanCount}</div>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="rounded-2xl border border-[#eaeae5] bg-[#f8f8f6] px-3.5 py-2.5">
+            <div className="text-[10px] uppercase tracking-wider text-[#707e8c]">Pool Liquidity</div>
+            <div className="font-mono font-bold text-[#11161a] mt-0.5">{protocolMetrics.totalLiquidity.toLocaleString()}</div>
+          </div>
+          <div className="rounded-2xl border border-[#eaeae5] bg-[#f8f8f6] px-3.5 py-2.5">
+            <div className="text-[10px] uppercase tracking-wider text-[#707e8c]">Active Principal</div>
+            <div className="font-mono font-bold text-[#11161a] mt-0.5">{protocolMetrics.activePrincipal.toLocaleString()}</div>
+          </div>
+          <div className="rounded-2xl border border-[#eaeae5] bg-[#f8f8f6] px-3.5 py-2.5">
+            <div className="text-[10px] uppercase tracking-wider text-[#707e8c]">Collateral Locked</div>
+            <div className="font-mono font-bold text-[#11161a] mt-0.5">{protocolMetrics.totalCollateralLocked.toLocaleString()}</div>
+          </div>
+          <div className="rounded-2xl border border-[#eaeae5] bg-[#f8f8f6] px-3.5 py-2.5">
+            <div className="text-[10px] uppercase tracking-wider text-[#707e8c]">Weighted APR</div>
+            <div className="font-mono font-bold text-[#11161a] mt-0.5">{(protocolMetrics.weightedAvgAprBps / 100).toFixed(2)}%</div>
           </div>
         </div>
         <div className="p-4 rounded-2xl bg-[#f8f8f6] border border-[#eaeae5] flex flex-wrap items-center justify-between gap-3">
@@ -269,7 +307,12 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
             <label className="text-xs">Interest (bps)<input className={inputClass} value={poolInterest} onChange={(e) => setPoolInterest(e.target.value)} /></label>
             <label className="text-xs">Term (days)<input className={inputClass} value={poolTermDays} onChange={(e) => setPoolTermDays(e.target.value)} /></label>
           </div>
-          <button className={buttonClass} disabled={busy !== null}>
+          {!poolFormValidation.valid && (
+            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+              {poolFormValidation.errors[0]}
+            </div>
+          )}
+          <button className={buttonClass} disabled={busy !== null || !poolFormValidation.valid}>
             {busy === 'createLendingPool' ? 'Submitting…' : 'Submit createLendingPool'}
           </button>
         </form>
