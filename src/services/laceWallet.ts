@@ -60,6 +60,26 @@ export async function detectLaceWallet(): Promise<boolean> {
 export const SUPPORTED_MIDNIGHT_NETWORKS = ['preview', 'preprod', 'undeployed', 'mainnet'] as const;
 export type MidnightNetworkId = typeof SUPPORTED_MIDNIGHT_NETWORKS[number];
 
+const NATIVE_ZERO_TOKEN_TYPE = '0'.repeat(64);
+
+/** Resolves the native NIGHT balance across wallet-specific token map keys. */
+export function extractNightBalance(
+  balances: Record<string, bigint> | undefined | null
+): bigint | undefined {
+  if (!balances || typeof balances !== 'object') return undefined;
+  for (const [token, amount] of Object.entries(balances)) {
+    const normalized = token.trim().replace(/^0x/i, '').toLowerCase();
+    if (
+      normalized === 'night' ||
+      normalized === 'native' ||
+      normalized === NATIVE_ZERO_TOKEN_TYPE
+    ) {
+      return amount;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Connects to the Midnight Lace wallet using the official DApp Connector API connect() method.
  * Strict: Never returns fallback or placeholder address.
@@ -170,8 +190,7 @@ export async function connectLaceWallet(
   if (typeof connectedApi.getUnshieldedBalances === 'function') {
     try {
       const balances = await connectedApi.getUnshieldedBalances();
-      const entry = Object.entries(balances).find(([token]) => token.toUpperCase() === 'NIGHT');
-      nightBalance = entry?.[1];
+      nightBalance = extractNightBalance(balances);
     } catch {}
   }
 
