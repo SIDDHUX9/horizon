@@ -13,4 +13,7 @@ test('vite.config.ts aliases Node events and assert to browser shims for abstrac
   assert.ok(viteConfig.includes("assert: path.resolve(__dirname, './src/shims/assert.ts')"));
   assert.ok(fs.existsSync(path.join(root, 'src/shims/events.ts')));
   assert.ok(fs.existsSync(path.join(root, 'src/shims/assert.ts')));
+  assert.ok(fs.existsSync(path.join(root, 'src/shims/polyfills.ts')));
+  const mainTsx = fs.readFileSync(path.join(root, 'src/main.tsx'), 'utf8');
+  assert.ok(mainTsx.startsWith("import './shims/polyfills';"));
 });

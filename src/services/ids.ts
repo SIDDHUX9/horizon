@@ -35,14 +35,19 @@ export function decodeShieldedKey(
   kind: 'coin' | 'encryption',
   networkId: string
 ): string {
-  if (/^[0-9a-fA-F]{64}$/.test(value)) return value.toLowerCase();
+  const trimmed = (value || '').trim();
+  const cleanHex = trimmed.replace(/^0x/i, '');
+  if (/^[0-9a-fA-F]{64}$/.test(cleanHex)) return cleanHex.toLowerCase();
   try {
-    const parsed = MidnightBech32m.parse(value);
-    return kind === 'coin'
-      ? ShieldedCoinPublicKey.codec.decode(networkId, parsed).toHexString()
-      : ShieldedEncryptionPublicKey.codec.decode(networkId, parsed).toHexString();
-  } catch {
-    throw new Error(`Wallet returned an invalid ${kind} public key; expected hex or Bech32m.`);
+    const parsed = MidnightBech32m.parse(trimmed);
+    const decoded =
+      kind === 'coin'
+        ? ShieldedCoinPublicKey.codec.decode(networkId, parsed)
+        : ShieldedEncryptionPublicKey.codec.decode(networkId, parsed);
+    return bytesToHex(new Uint8Array(decoded.data));
+  } catch (err) {
+    const reason = err instanceof Error ? ` (${err.message})` : '';
+    throw new Error(`Wallet returned an invalid ${kind} public key; expected hex or Bech32m.${reason}`);
   }
 }
 
