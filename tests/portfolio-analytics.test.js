@@ -31,8 +31,8 @@ const LOANS = [
   {
     loan_id: 'loan_1',
     pool_id: 'pool_a',
-    principal: 40_000n,
-    collateral: 60_000n,
+    loan_amount: 40_000n,
+    collateral_locked: 60_000n,
     interest_rate_bps: 750,
     total_repaid: 10_000n,
     due_date: 1000n,
@@ -41,8 +41,8 @@ const LOANS = [
   {
     loan_id: 'loan_2',
     pool_id: 'pool_b',
-    principal: 20_000n,
-    collateral: 30_000n,
+    loan_amount: 20_000n,
+    collateral_locked: 30_000n,
     interest_rate_bps: 950,
     total_repaid: 21_900n,
     due_date: 500n,
