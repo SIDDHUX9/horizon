@@ -9,7 +9,8 @@ export interface DeploymentRecord {
   blockHeight?: number | null;
   timestamp?: string;
   verification?: {
-    verifiedOnChain: boolean;
+    verifiedOnChain?: boolean;
+    status?: string;
     contractFoundOnChain: boolean;
     transactionFoundOnChain: boolean;
     contractDeployedByTransaction: boolean;
@@ -46,11 +47,14 @@ export function assertVerifiedDeploymentForRecord(
       'the canonical deployment record is not confirmed'
     );
   }
+  const verificationConfirmed =
+    targetRecord.verification?.verifiedOnChain === true ||
+    targetRecord.verification?.status === 'verified';
   if (
-    targetRecord.verification?.verifiedOnChain !== true ||
-    targetRecord.verification.contractFoundOnChain !== true ||
-    targetRecord.verification.transactionFoundOnChain !== true ||
-    targetRecord.verification.contractDeployedByTransaction !== true
+    !verificationConfirmed ||
+    targetRecord.verification?.contractFoundOnChain !== true ||
+    targetRecord.verification?.transactionFoundOnChain !== true ||
+    targetRecord.verification?.contractDeployedByTransaction !== true
   ) {
     throw new DeploymentNotVerifiedError(
       'independent indexer verification of the contract, deploy transaction, and their relationship is missing'

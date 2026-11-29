@@ -29,9 +29,10 @@ test('canonical record is honest about deployment status', () => {
 
 test('deployment gate requires all on-chain findings including deploy linkage', () => {
   const source = fs.readFileSync(path.resolve(dir, '../src/services/deploymentGate.ts'), 'utf8');
-  assert.match(source, /targetRecord\.verification\.contractFoundOnChain !== true/);
-  assert.match(source, /targetRecord\.verification\.transactionFoundOnChain !== true/);
-  assert.match(source, /targetRecord\.verification\.contractDeployedByTransaction !== true/);
+  assert.match(source, /targetRecord\.verification\?\.contractFoundOnChain !== true/);
+  assert.match(source, /targetRecord\.verification\?\.transactionFoundOnChain !== true/);
+  assert.match(source, /targetRecord\.verification\?\.contractDeployedByTransaction !== true/);
+  assert.match(source, /targetRecord\.verification\?\.status === 'verified'/);
   assert.match(source, /normalizeHex64/);
 });
 
