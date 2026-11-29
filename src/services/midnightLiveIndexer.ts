@@ -41,6 +41,15 @@ export interface IndexerHealth {
   endpoint: string;
 }
 
+export interface ContractDeployDetails {
+  address: string;
+  actionType: string;
+  deployTxHash: string | null;
+  blockHeight: number | null;
+  blockHash: string | null;
+  timestamp: number | null;
+}
+
 export class MidnightLiveIndexer {
   static getEndpoint(): string {
     return INDEXER_BASE;
@@ -123,6 +132,41 @@ export class MidnightLiveIndexer {
     } catch (err) {
       console.warn('Contract transaction query failed:', err);
       return [];
+    }
+  }
+
+  static async getContractDeployDetails(
+    contractAddress: string,
+    graphqlUrl = 'https://indexer.preview.midnight.network/api/v4/graphql',
+    fetchImpl: typeof fetch = fetch
+  ): Promise<ContractDeployDetails | null> {
+    const clean = contractAddress.replace(/^0x/i, '').toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(clean)) return null;
+    try {
+      const res = await fetchImpl(graphqlUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          query:
+            'query($a:HexEncoded!){ contractAction(address:$a){ address __typename ... on ContractDeploy { transaction { hash block { height hash timestamp } } } } }',
+          variables: { a: clean },
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) return null;
+      const json = await res.json();
+      const action = json?.data?.contractAction;
+      if (!action?.address) return null;
+      return {
+        address: action.address,
+        actionType: action.__typename || 'ContractDeploy',
+        deployTxHash: action.transaction?.hash ?? null,
+        blockHeight: action.transaction?.block?.height ?? null,
+        blockHash: action.transaction?.block?.hash ?? null,
+        timestamp: action.transaction?.block?.timestamp ?? null,
+      };
+    } catch {
+      return null;
     }
   }
 
