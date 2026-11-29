@@ -6,6 +6,26 @@ import { printArtifactReport, verifyArtifacts } from './lib/artifact-integrity.j
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 const recordPath = path.resolve(ROOT_DIR, 'src/contracts/deployed-contract.json');
+const envPath = path.resolve(ROOT_DIR, '.env');
+const showAddressInfo = process.argv.includes('--address-info');
+
+function loadEnvIfPresent() {
+  if (!fs.existsSync(envPath)) return;
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) continue;
+    const idx = trimmed.indexOf('=');
+    const key = trimmed.slice(0, idx).trim();
+    const raw = trimmed.slice(idx + 1).trim();
+    const unquoted = raw.replace(/^["']+|["']+$/g, '');
+    if (!process.env[key]) {
+      process.env[key] = unquoted;
+    }
+  }
+}
+
+loadEnvIfPresent();
+
 const networkId = process.env.MIDNIGHT_NETWORK || 'preview';
 const proofServerUrl = process.env.MIDNIGHT_PROOF_SERVER || 'http://127.0.0.1:6300';
 const indexerUrl =
@@ -31,6 +51,32 @@ async function checkIndexer() {
   return block;
 }
 
+async function inspectDerivedPreviewAddress() {
+  const seedHex = (process.env.MIDNIGHT_WALLET_SEED || process.env.MIDNIGHT_COIN_KEY || '')
+    .replace(/^0x/i, '')
+    .trim();
+  if (!/^[0-9a-fA-F]{64}$/.test(seedHex)) {
+    console.log('ℹ️  No 64-hex MIDNIGHT_WALLET_SEED or MIDNIGHT_COIN_KEY found in environment.');
+    return;
+  }
+  const sdk = await import('@midnightntwrk/wallet-sdk');
+  const seed = Uint8Array.from(Buffer.from(seedHex, 'hex'));
+  const hd = sdk.HDWallet.fromSeed(seed);
+  if (hd.type !== 'seedOk') {
+    console.log('ℹ️  Configured key did not yield a valid HDWallet seed.');
+    return;
+  }
+  const derived = hd.hdWallet.selectAccount(0).selectRoles([sdk.Roles.NightExternal]).deriveKeysAt(0);
+  if (derived.type !== 'keysDerived') {
+    console.log('ℹ️  Unable to derive NightExternal key from configured seed.');
+    return;
+  }
+  const ks = sdk.createKeystore({ kind: 'schnorr', secret: derived.keys[sdk.Roles.NightExternal] }, networkId);
+  const address = ks.getBech32Address().toString();
+  console.log(`🔑 Derived ${networkId} address: ${address}`);
+  console.log('   Faucet: https://midnight-tmnight-preview.nethermind.dev/');
+}
+
 async function main() {
   console.log('====================================================================');
   console.log('HORIZON: MIDNIGHT DEPLOYMENT PREFLIGHT');
@@ -49,6 +95,10 @@ async function main() {
   const block = await checkIndexer();
   console.log(`✅ Live indexer responded at block ${block.height ?? 'unknown'}.`);
 
+  if (showAddressInfo) {
+    await inspectDerivedPreviewAddress();
+  }
+
   const record = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
   if (record.verifiedOnChain || record.deploymentStatus === 'confirmed') {
     console.log('\nCanonical record already claims a verified deployment.');
@@ -59,10 +109,8 @@ async function main() {
   console.log('\n====================================================================');
   console.log('PREFLIGHT PASSED — NO DEPLOYMENT TRANSACTION WAS BUILT OR BROADCAST');
   console.log('====================================================================');
-  console.log('A production deployment requires the wallet-backed contract client to');
-  console.log('prove and submit a deploy transaction, followed by independent indexer');
-  console.log('verification. This script intentionally does not fabricate an address,');
-  console.log('proof hash, or transaction hash.');
+  console.log('To deploy with a funded Lace wallet, connect Lace in the UI and use');
+  console.log('"Deploy Contract Now", then confirm with npm run confirm:deployment.');
 }
 
 main().catch((error) => {
