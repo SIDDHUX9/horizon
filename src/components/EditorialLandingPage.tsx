@@ -70,6 +70,12 @@ export const EditorialLandingPage: React.FC<EditorialLandingPageProps> = ({
                 Lend
               </button>
               <button
+                onClick={() => onNavigate('credit')}
+                className="hover:text-black transition-colors"
+              >
+                Credit
+              </button>
+              <button
                 onClick={() => onNavigate('whitepaper')}
                 className="hover:text-black transition-colors flex items-center gap-1"
               >
@@ -81,6 +87,12 @@ export const EditorialLandingPage: React.FC<EditorialLandingPageProps> = ({
                 className="hover:text-black transition-colors"
               >
                 Explore
+              </button>
+              <button
+                onClick={() => onNavigate('contract')}
+                className="hover:text-black transition-colors"
+              >
+                ZKIR
               </button>
             </nav>
 
