@@ -3,6 +3,7 @@ import { CheckCircle2, ExternalLink, Play, Rocket, ShieldAlert, Wallet } from 'l
 import { getDeploymentRecord } from '../services/deploymentGate';
 import { setDemoMode } from '../services/runtimeMode';
 import { explorerContractUrl, explorerTransactionUrl } from '../services/explorerUrls';
+import { formatProviderError } from '../services/errorFormat';
 import { checkLocalProofServer, type ProofServerHealth } from '../services/proofServerHealth';
 import type { HorizonDeployResult } from '../services/midnightProtocolClient';
 
@@ -52,7 +53,7 @@ export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
       setDeployResult(result);
       setDeployPassword('');
     } catch (err: any) {
-      setDeployError(err?.message || 'On-chain deployment failed.');
+      setDeployError(formatProviderError(err, 'On-chain deployment failed.'));
     } finally {
       setDeploying(false);
     }

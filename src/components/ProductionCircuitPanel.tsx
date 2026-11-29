@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { explorerContractUrl } from '../services/explorerUrls';
+import { formatProviderError } from '../services/errorFormat';
 import { evaluateUnderwritingPreflight } from '../services/underwritingPreflight';
 import type {
   FinancialSnapshot,
@@ -184,7 +185,7 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
     try {
       await action();
     } catch (err: any) {
-      setErrorBanner(err?.message || `Circuit call ${label}() failed.`);
+      setErrorBanner(formatProviderError(err, `Circuit call ${label}() failed.`));
     } finally {
       setBusy(null);
     }

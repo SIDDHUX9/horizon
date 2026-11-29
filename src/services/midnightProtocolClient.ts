@@ -26,6 +26,7 @@ import { Contract, ledger } from '../contracts/compiled/contract/index.js';
 import { LoanStatus } from '../types/horizon';
 import type { LendingPool, Loan, RepaymentEvent } from '../types/horizon';
 import { assertVerifiedDeployment } from './deploymentGate';
+import { formatProviderError } from './errorFormat';
 import { decodeShieldedKey } from './ids';
 
 // SHA-256 of compiler/contract-manifest.json produced by compactc 0.36.1.
@@ -184,6 +185,9 @@ export class MidnightProtocolClient {
         txId: typeof rawTx === 'string' ? rawTx : rawTx ? toHex(rawTx) : 'unknown',
         blockHeight: pub?.blockHeight,
       };
+    } catch (err) {
+      console.error('[Horizon][deploy] contract deploy error:', err);
+      throw new Error(formatProviderError(err, 'Contract deployment failed.'), { cause: err });
     } finally {
       void (providers.publicDataProvider as { dispose?: () => Promise<void> }).dispose?.();
     }
@@ -246,11 +250,29 @@ export class MidnightProtocolClient {
 
     const walletProviderImpl: Ledger9WalletProvider = {
       balanceTx: async (tx) => {
-        const balanced = await config.walletApi.balanceUnsealedTransaction(
-          toHex(tx.serialize()),
-          { payFees: true }
-        );
-        return Transaction.deserialize('signature', 'proof', 'binding', fromHex(balanced.tx));
+        try {
+          const balanced = await config.walletApi.balanceUnsealedTransaction(
+            toHex(tx.serialize()),
+            { payFees: true }
+          );
+          const balancedHex =
+            typeof balanced === 'string'
+              ? balanced
+              : typeof (balanced as { tx?: unknown } | null | undefined)?.tx === 'string'
+                ? (balanced as { tx: string }).tx
+                : '';
+          if (!balancedHex) {
+            throw new Error(
+              `Wallet returned an unexpected balanceUnsealedTransaction payload (${typeof balanced}).`
+            );
+          }
+          return fromHex(balancedHex);
+        } catch (err) {
+          console.error('[Horizon][balanceTx] provider error:', err);
+          throw new Error(formatProviderError(err, 'Wallet balanceUnsealedTransaction failed.'), {
+            cause: err,
+          });
+        }
       },
       getCoinPublicKey: () => coinPublicKey,
       getEncryptionPublicKey: () => encryptionPublicKey,
@@ -258,13 +280,20 @@ export class MidnightProtocolClient {
     const walletProvider = createLedger9WalletProvider(walletProviderImpl);
 
     const midnightProvider = createLedger9MidnightProvider(async (tx) => {
-      await config.walletApi.submitTransaction(toHex(tx.serialize()));
-      const decoded = tx.deserialize({ v9: Transaction });
-      const id = (decoded as unknown as { identifiers: () => string[] }).identifiers?.()[0];
-      if (!id) {
-        throw new Error('Wallet submission succeeded but returned no transaction identifier.');
+      try {
+        await config.walletApi.submitTransaction(toHex(tx.serialize()));
+        const decoded = tx.deserialize({ v9: Transaction });
+        const id = (decoded as unknown as { identifiers: () => string[] }).identifiers?.()[0];
+        if (!id) {
+          throw new Error('Wallet submission succeeded but returned no transaction identifier.');
+        }
+        return id;
+      } catch (err) {
+        console.error('[Horizon][submitTx] provider error:', err);
+        throw new Error(formatProviderError(err, 'Wallet submitTransaction failed.'), {
+          cause: err,
+        });
       }
-      return id;
     });
 
     return {
