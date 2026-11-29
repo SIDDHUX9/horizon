@@ -8,23 +8,23 @@ import {
 } from '@midnightntwrk/wallet-sdk-address-format';
 
 test('Bech32m address and shielded key codecs encode and decode 32-byte payloads', () => {
-  const raw = new Uint8Array(32).fill(0x2a);
-  const unshielded = new UnshieldedAddress(Buffer.from(raw));
-  const encodedAddr = MidnightBech32m.encode('preview', unshielded).toString();
+  const raw = Buffer.alloc(32, 0x2a);
+  const unshielded = new UnshieldedAddress(raw);
+  const encodedAddr = UnshieldedAddress.codec.encode('preview', unshielded).asString();
   const parsedAddr = MidnightBech32m.parse(encodedAddr);
   const decodedAddr = UnshieldedAddress.codec.decode('preview', parsedAddr);
-  assert.deepEqual(new Uint8Array(decodedAddr.data), raw);
+  assert.deepEqual(Buffer.from(decodedAddr.data), raw);
 
-  const coinPk = new ShieldedCoinPublicKey(Buffer.from(raw));
-  const encodedCoin = MidnightBech32m.encode('preview', coinPk).toString();
+  const coinPk = new ShieldedCoinPublicKey(raw);
+  const encodedCoin = ShieldedCoinPublicKey.codec.encode('preview', coinPk).asString();
   const decodedCoin = ShieldedCoinPublicKey.codec.decode(
     'preview',
     MidnightBech32m.parse(encodedCoin)
   );
   assert.equal(decodedCoin.toHexString(), '2a'.repeat(32));
 
-  const encPk = new ShieldedEncryptionPublicKey(Buffer.from(raw));
-  const encodedEnc = MidnightBech32m.encode('preview', encPk).toString();
+  const encPk = new ShieldedEncryptionPublicKey(raw);
+  const encodedEnc = ShieldedEncryptionPublicKey.codec.encode('preview', encPk).asString();
   const decodedEnc = ShieldedEncryptionPublicKey.codec.decode(
     'preview',
     MidnightBech32m.parse(encodedEnc)
