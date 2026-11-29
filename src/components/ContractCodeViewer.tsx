@@ -1,88 +1,74 @@
-import React, { useState } from 'react';
-import { 
-  FileCode2, 
-  Terminal, 
-  Copy, 
-  Check, 
-  Cpu, 
-  ShieldCheck, 
-  FileText 
+import React, { useMemo, useState } from 'react';
+import {
+  FileCode2,
+  Terminal,
+  Copy,
+  Check,
+  Cpu,
+  FileText,
 } from 'lucide-react';
 import compactSource from '../contracts/horizon.compact?raw';
+import dtsSource from '../contracts/compiled/contract/index.d.ts?raw';
+import manifestRaw from '../contracts/compiled/compiler/contract-manifest.json?raw';
+import createLendingPoolZkir from '../contracts/compiled/zkir/createLendingPool.zkir?raw';
+import submitFinancialSnapshotZkir from '../contracts/compiled/zkir/submitFinancialSnapshot.zkir?raw';
+import requestLoanZkir from '../contracts/compiled/zkir/requestLoan.zkir?raw';
+import repayLoanZkir from '../contracts/compiled/zkir/repayLoan.zkir?raw';
+import liquidateZkir from '../contracts/compiled/zkir/liquidate.zkir?raw';
+
+const ZKIR_BY_CIRCUIT = {
+  requestLoan: requestLoanZkir,
+  submitFinancialSnapshot: submitFinancialSnapshotZkir,
+  createLendingPool: createLendingPoolZkir,
+  repayLoan: repayLoanZkir,
+  liquidate: liquidateZkir,
+} as const;
+
+type CircuitName = keyof typeof ZKIR_BY_CIRCUIT;
 
 export const ContractCodeViewer: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'compact' | 'zkir' | 'dts' | 'compiler'>('compact');
+  const [activeTab, setActiveTab] = useState<'compact' | 'zkir' | 'dts' | 'manifest'>('compact');
+  const [selectedCircuit, setSelectedCircuit] = useState<CircuitName>('requestLoan');
   const [copied, setCopied] = useState(false);
 
-  const zkirSample = `{
-  "version": { "major": 2, "minor": 0 },
-  "do_communications_commitment": true,
-  "circuit": "requestLoan",
-  "num_inputs": 9,
-  "instructions": [
-    { "op": "constrain_bits", "var": 0, "bits": 8 },
-    { "op": "constrain_bits", "var": 1, "bits": 248 },
-    { "op": "constrain_bits", "var": 2, "bits": 8 },
-    { "op": "constrain_bits", "var": 3, "bits": 248 },
-    { "op": "constrain_bits", "var": 4, "bits": 8 },
-    { "op": "constrain_bits", "var": 5, "bits": 248 },
-    { "op": "constrain_bits", "var": 6, "bits": 64 },
-    { "op": "constrain_bits", "var": 7, "bits": 64 },
-    { "op": "constrain_bits", "var": 8, "bits": 64 },
-    { "op": "load_imm", "imm": "01" },
-    { "op": "load_imm", "imm": "30" },
-    { "op": "declare_pub_input", "var": 10 },
-    { "op": "pi_skip", "guard": 9, "count": 1 },
-    { "op": "load_imm", "imm": "50" },
-    { "op": "declare_pub_input", "var": 11 },
-    { "op": "load_imm", "imm": "10" },
-    { "op": "load_imm", "imm": "20" },
-    { "op": "declare_pub_input", "var": 12 },
-    { "op": "cond_select", "bit": 15, "a": 17, "b": 9 },
-    { "op": "assert", "cond": 18, "msg": "ZK Audit Failed: Income below lender threshold" },
-    { "op": "cond_select", "bit": 21, "a": 23, "b": 9 },
-    { "op": "assert", "cond": 24, "msg": "ZK Audit Failed: DTI exceeds lender ceiling" },
-    { "op": "cond_select", "bit": 27, "a": 29, "b": 9 },
-    { "op": "assert", "cond": 30, "msg": "ZK Audit Failed: Collateral ratio below lender threshold" }
-  ]
-}`;
+  const manifestInfo = useMemo(() => {
+    try {
+      const parsed = JSON.parse(manifestRaw);
+      return {
+        compilerVersion: String(parsed['compiler-version'] || '0.36.1'),
+        languageVersion: String(parsed['language-version'] || '0.28.0'),
+        runtimeVersion: String(parsed['runtime-version'] || '0.21.0'),
+      };
+    } catch {
+      return { compilerVersion: '0.36.1', languageVersion: '0.28.0', runtimeVersion: '0.21.0' };
+    }
+  }, []);
 
-  const compilerOutput = `====================================================================
-🌌 HORIZON PROTOCOL: MIDNIGHT COMPACT CONTRACT COMPILER
-====================================================================
-Target Contract: src/contracts/horizon.compact
-Output Directory: src/contracts/compiled/
+  const zkirStats = useMemo(() => {
+    try {
+      const parsed = JSON.parse(ZKIR_BY_CIRCUIT[selectedCircuit]);
+      const instructions = Array.isArray(parsed.instructions) ? parsed.instructions : [];
+      const asserts = instructions.filter((i: any) => i?.op === 'assert').length;
+      const privateInputs = instructions.filter((i: any) => i?.op === 'private_input').length;
+      return {
+        instructionCount: instructions.length,
+        assertCount: asserts,
+        privateInputCount: privateInputs,
+        communicationsCommitment: Boolean(parsed.do_communications_commitment),
+      };
+    } catch {
+      return null;
+    }
+  }, [selectedCircuit]);
 
-Invoking compactc compiler toolchain...
-
-====================================================================
-✅ COMPACT CONTRACT COMPILATION SUCCESSFUL
-====================================================================
-Compiling 5 circuits: Done.
-
-Generated Prover/Verifier Keys (10 files):
-  - keys/createLendingPool.prover
-  - keys/createLendingPool.verifier
-  - keys/liquidate.prover
-  - keys/liquidate.verifier
-  - keys/repayLoan.prover
-  - keys/repayLoan.verifier
-  - keys/requestLoan.prover
-  - keys/requestLoan.verifier
-  - keys/submitFinancialSnapshot.prover
-  - keys/submitFinancialSnapshot.verifier
-
-Generated ZKIR Circuit Defs (10 files):
-  - zkir/createLendingPool.bzkir
-  - zkir/createLendingPool.zkir
-  - zkir/liquidate.bzkir
-  - zkir/liquidate.zkir
-  - zkir/repayLoan.bzkir
-  - zkir/repayLoan.zkir
-  - zkir/requestLoan.bzkir
-  - zkir/requestLoan.zkir
-  - zkir/submitFinancialSnapshot.bzkir
-  - zkir/submitFinancialSnapshot.zkir`;
+  const activeContent =
+    activeTab === 'compact'
+      ? compactSource
+      : activeTab === 'zkir'
+      ? ZKIR_BY_CIRCUIT[selectedCircuit]
+      : activeTab === 'dts'
+      ? dtsSource
+      : manifestRaw;
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -94,8 +80,7 @@ Generated ZKIR Circuit Defs (10 files):
     <div className="space-y-6">
       {/* Editorial Banner */}
       <div className="bg-white border border-[#eaeae5] rounded-3xl p-6 sm:p-8 shadow-sm relative overflow-hidden">
-        {/* Background Theme Banner */}
-        <div 
+        <div
           className="absolute inset-0 bg-cover bg-center opacity-40 mix-blend-multiply pointer-events-none"
           style={{ backgroundImage: "url('/app-banner.jpg')", backgroundPosition: 'center 35%' }}
         />
@@ -105,17 +90,23 @@ Generated ZKIR Circuit Defs (10 files):
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-[#525f6c] text-xs font-bold uppercase tracking-wider">
               <FileCode2 className="w-4 h-4 text-[#11161a]" />
-              <span>Smart Contract Toolchain</span>
+              <span>Live Compiled Artifact Inspector</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-[#11161a] tracking-tight">Compact Smart Contract &amp; ZKIR</h2>
-            <p className="text-sm text-[#525f6c] max-w-xl leading-relaxed">
-              Inspect the real Compact contract source, compiled ZKIR opcodes, and verbatim output generated by Midnight's <code>compactc</code> compiler (v0.36.1).
+            <h2 className="text-2xl sm:text-3xl font-black text-[#11161a] tracking-tight">
+              Compact Contract, ZKIR &amp; Typed Bindings
+            </h2>
+            <p className="text-sm text-[#525f6c] max-w-2xl leading-relaxed">
+              Directly bundled at build time from <code>src/contracts/horizon.compact</code> and{' '}
+              <code>src/contracts/compiled/</code>—zero hardcoded snippets.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-mono shrink-0">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-mono shrink-0">
             <span className="px-3.5 py-1.5 rounded-full bg-[#f8f8f6] border border-[#eaeae5] text-[#11161a] font-semibold">
-              Toolchain: Compact 0.34.0
+              compactc v{manifestInfo.compilerVersion}
+            </span>
+            <span className="px-3.5 py-1.5 rounded-full bg-[#f8f8f6] border border-[#eaeae5] text-[#525f6c] font-semibold">
+              runtime v{manifestInfo.runtimeVersion}
             </span>
           </div>
         </div>
@@ -123,7 +114,7 @@ Generated ZKIR Circuit Defs (10 files):
 
       {/* Code Tabs */}
       <div className="bg-white border border-[#eaeae5] rounded-3xl overflow-hidden shadow-sm">
-        <div className="flex items-center justify-between border-b border-[#eaeae5] px-4 sm:px-6 py-3 bg-[#f8f8f6]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eaeae5] px-4 sm:px-6 py-3 bg-[#f8f8f6]">
           <div className="flex items-center gap-2 overflow-x-auto">
             <button
               onClick={() => setActiveTab('compact')}
@@ -145,31 +136,34 @@ Generated ZKIR Circuit Defs (10 files):
               }`}
             >
               <Cpu className="w-3.5 h-3.5" />
-              <span>requestLoan.zkir</span>
+              <span>Compiled ZKIR ({selectedCircuit})</span>
             </button>
             <button
-              onClick={() => setActiveTab('compiler')}
+              onClick={() => setActiveTab('dts')}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition ${
-                activeTab === 'compiler'
+                activeTab === 'dts'
+                  ? 'bg-[#11161a] text-white shadow-xs'
+                  : 'text-[#525f6c] hover:text-[#11161a] hover:bg-white/60'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>contract/index.d.ts</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('manifest')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition ${
+                activeTab === 'manifest'
                   ? 'bg-[#11161a] text-white shadow-xs'
                   : 'text-[#525f6c] hover:text-[#11161a] hover:bg-white/60'
               }`}
             >
               <Terminal className="w-3.5 h-3.5" />
-              <span>compactc Verbatim Output</span>
+              <span>contract-manifest.json</span>
             </button>
           </div>
 
           <button
-            onClick={() =>
-              copyToClipboard(
-                activeTab === 'compact'
-                  ? compactSource
-                  : activeTab === 'zkir'
-                  ? zkirSample
-                  : compilerOutput
-              )
-            }
+            onClick={() => copyToClipboard(activeContent)}
             className="px-3 py-1.5 rounded-full border border-[#d5d5cf] bg-white hover:bg-[#f5f5f0] text-[#11161a] transition flex items-center gap-1.5 text-xs font-semibold shrink-0 shadow-xs"
             title="Copy Code"
           >
@@ -178,25 +172,48 @@ Generated ZKIR Circuit Defs (10 files):
           </button>
         </div>
 
+        {activeTab === 'zkir' && (
+          <div className="px-4 sm:px-6 py-3 bg-white border-b border-[#eaeae5] flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(Object.keys(ZKIR_BY_CIRCUIT) as CircuitName[]).map((circuit) => (
+                <button
+                  key={circuit}
+                  onClick={() => setSelectedCircuit(circuit)}
+                  className={`px-3 py-1 rounded-full font-mono text-[11px] transition ${
+                    selectedCircuit === circuit
+                      ? 'bg-cyan-950 text-cyan-200 font-bold'
+                      : 'bg-[#f5f5f0] text-[#525f6c] hover:text-[#11161a]'
+                  }`}
+                >
+                  {circuit}()
+                </button>
+              ))}
+            </div>
+            {zkirStats && (
+              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-[#525f6c]">
+                <span>Instructions: <strong className="text-[#11161a]">{zkirStats.instructionCount}</strong></span>
+                <span>Assertions: <strong className="text-emerald-700">{zkirStats.assertCount}</strong></span>
+                <span>Private Inputs: <strong className="text-purple-700">{zkirStats.privateInputCount}</strong></span>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Code Content */}
         <div className="p-6 overflow-x-auto bg-[#11161a] text-xs font-mono leading-relaxed max-h-[620px] overflow-y-auto">
-          {activeTab === 'compact' && (
-            <pre className="text-[#e2e8f0]">
-              <code>{compactSource}</code>
-            </pre>
-          )}
-
-          {activeTab === 'zkir' && (
-            <pre className="text-cyan-300">
-              <code>{zkirSample}</code>
-            </pre>
-          )}
-
-          {activeTab === 'compiler' && (
-            <pre className="text-emerald-300">
-              <code>{compilerOutput}</code>
-            </pre>
-          )}
+          <pre
+            className={
+              activeTab === 'compact'
+                ? 'text-[#e2e8f0]'
+                : activeTab === 'zkir'
+                ? 'text-cyan-300'
+                : activeTab === 'dts'
+                ? 'text-sky-200'
+                : 'text-emerald-300'
+            }
+          >
+            <code>{activeContent}</code>
+          </pre>
         </div>
       </div>
     </div>
