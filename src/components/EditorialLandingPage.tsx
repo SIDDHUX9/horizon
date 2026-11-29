@@ -1,5 +1,7 @@
 import React from 'react';
-import { formatNight } from '../services/formatters';
+import { formatNight, truncateHex } from '../services/formatters';
+import { getDeploymentRecord, isDeploymentVerified } from '../services/deploymentGate';
+import { explorerContractUrl } from '../services/explorerUrls';
 
 interface EditorialLandingPageProps {
   onNavigate: (tab: string) => void;
@@ -163,13 +165,27 @@ export const EditorialLandingPage: React.FC<EditorialLandingPageProps> = ({
 
           {/* Bottom Hero Metadata Bar */}
           <div className="flex items-center justify-between w-full pt-16 sm:pt-24 border-t border-white/20">
-            {/* Built on Midnight */}
-            <div className="flex items-center gap-2.5 text-sm sm:text-base text-white font-sans font-semibold tracking-wide drop-shadow-md">
-              {/* Midnight Moon Icon */}
-              <div className="w-4 h-4 rounded-full border border-white flex items-center justify-center overflow-hidden">
-                <div className="w-1/2 h-full bg-white" />
+            {/* Live Verified Deployment Badge / Built on Midnight */}
+            <div className="flex flex-wrap items-center gap-3 text-sm sm:text-base text-white font-sans font-semibold tracking-wide drop-shadow-md">
+              <div className="flex items-center gap-2.5">
+                <div className="w-4 h-4 rounded-full border border-white flex items-center justify-center overflow-hidden">
+                  <div className="w-1/2 h-full bg-white" />
+                </div>
+                <span>Built on Midnight</span>
               </div>
-              <span>Built on Midnight</span>
+              {isDeploymentVerified() && getDeploymentRecord().contractAddress && (
+                <a
+                  href={explorerContractUrl(getDeploymentRecord().contractAddress || '')}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-black/35 px-3 py-1 text-[11px] font-mono font-semibold text-white backdrop-blur-sm hover:bg-black/55 transition"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>
+                    Live Preview {truncateHex(getDeploymentRecord().contractAddress, 8, 6)} • #{getDeploymentRecord().blockHeight ?? blockHeight}
+                  </span>
+                </a>
+              )}
             </div>
 
             {/* Vision Tag */}
