@@ -1,0 +1,14 @@
+{
+  "checkedAt": "2026-11-29T20:30:05.797Z",
+  "indexer": "https://preview-service-v2-01.midnightexplorer.com/api/v1",
+  "source": "explorer-rest",
+  "status": "verified",
+  "claimedContractAddress": "0x1216e9fb54abc8315ffa398dcf14146b4b4badbd52154c49c7b4e95d3a0cac7c",
+  "claimedDeployTxHash": "0xdc011de14a3f6d830411850264a1bf7c0939387f1f2b03a2845592559100b908",
+  "claimedBlockHeight": 327615,
+  "observedBlockHeight": 327615,
+  "contractFoundOnChain": true,
+  "transactionFoundOnChain": true,
+  "contractDeployedByTransaction": true,
+  "note": "The contract, deployment transaction, and their on-chain relationship were confirmed by the indexer."
+}

@@ -1,13 +1,13 @@
 {
   "network": "preview",
-  "deploymentStatus": "not-deployed",
-  "verifiedOnChain": false,
-  "contractAddress": null,
+  "deploymentStatus": "confirmed",
+  "verifiedOnChain": true,
+  "contractAddress": "0x1216e9fb54abc8315ffa398dcf14146b4b4badbd52154c49c7b4e95d3a0cac7c",
   "deployerAddress": null,
-  "deployTxHash": null,
-  "blockHeight": null,
-  "blockHash": null,
-  "timestamp": null,
+  "deployTxHash": "0xdc011de14a3f6d830411850264a1bf7c0939387f1f2b03a2845592559100b908",
+  "blockHeight": 327615,
+  "blockHash": "0x167ee777b15eccf50c615da3d58eb219612ea3a7b70ce599aaa90743f5a74bd9",
+  "timestamp": "2026-11-29T20:24:18.002Z",
   "circuits": [
     "createLendingPool",
     "submitFinancialSnapshot",
@@ -18,12 +18,13 @@
   "explorerUrl": null,
   "contractExplorerUrl": null,
   "verification": {
-    "checkedAt": "2026-11-26T12:16:14.463Z",
+    "checkedAt": "2026-11-29T20:30:03.729Z",
     "indexer": "https://preview-service-v2-01.midnightexplorer.com/api/v1",
-    "status": "claim-failed",
-    "contractFoundOnChain": false,
-    "transactionFoundOnChain": false,
-    "contractDeployedByTransaction": false,
-    "note": "Previously advertised address and transaction were not found on the live indexer and have been removed."
+    "status": "verified",
+    "contractFoundOnChain": true,
+    "transactionFoundOnChain": true,
+    "contractDeployedByTransaction": true,
+    "source": "explorer-rest",
+    "note": "Confirmed from the indexer after a real broadcast. Circuit calls remain subject to network matching and artifact integrity checks."
   }
 }

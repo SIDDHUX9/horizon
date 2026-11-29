@@ -8,11 +8,23 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const recordPath = path.resolve(dir, '../src/contracts/deployed-contract.json');
 const record = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
 
+const verificationPath = path.resolve(dir, '../src/contracts/deployment-verification.json');
+
 test('canonical record is honest about deployment status', () => {
-  assert.equal(record.deploymentStatus, 'not-deployed');
-  assert.equal(record.verifiedOnChain, false);
-  assert.equal(record.contractAddress, null);
-  assert.equal(record.deployTxHash, null);
+  if (record.deploymentStatus === 'not-deployed') {
+    assert.equal(record.verifiedOnChain, false);
+    assert.equal(record.contractAddress, null);
+    assert.equal(record.deployTxHash, null);
+  } else {
+    assert.equal(record.deploymentStatus, 'confirmed');
+    assert.equal(record.verifiedOnChain, true);
+    assert.match(String(record.contractAddress), /^0x[0-9a-fA-F]{64}$/);
+    assert.match(String(record.deployTxHash), /^0x[0-9a-fA-F]{64}$/);
+    assert.equal(record.verification?.contractFoundOnChain, true);
+    assert.equal(record.verification?.transactionFoundOnChain, true);
+    assert.equal(record.verification?.contractDeployedByTransaction, true);
+    assert.equal(fs.existsSync(verificationPath), true);
+  }
 });
 
 test('deployment gate requires all on-chain findings including deploy linkage', () => {
