@@ -31,6 +31,7 @@ import { LaceConnectedSession } from '../services/laceWallet';
 import { HorizonDeployer, DeploymentRecord, DeployStep } from '../services/horizonDeployer';
 import { MidnightLiveIndexer, type IndexerHealth } from '../services/midnightLiveIndexer';
 import { networkWireAuditor, type NetworkAuditEvent } from '../services/networkAudit';
+import { serializeRowsToCsv, triggerCsvDownload } from '../services/csvExport';
 import { RuntimeMode } from '../services/runtimeMode';
 import {
   explorerBlockUrl,
@@ -747,7 +748,30 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
             </p>
           </div>
 
-          <div className="relative w-full sm:w-72">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              disabled={filteredTx.length === 0}
+              onClick={() => {
+                const csv = serializeRowsToCsv(
+                  [
+                    { key: 'tx_hash', label: 'Tx Hash' },
+                    { key: 'block_height', label: 'Block Height' },
+                    { key: 'circuit', label: 'Circuit' },
+                    { key: 'caller', label: 'Caller' },
+                    { key: 'timestamp', label: 'Timestamp' },
+                    { key: 'onchain_confirmed', label: 'On-Chain Confirmed' },
+                    { key: 'public_data', label: 'Public Data' },
+                  ],
+                  filteredTx as unknown as Record<string, unknown>[]
+                );
+                triggerCsvDownload(`horizon-audit-${runtimeMode}.csv`, csv);
+              }}
+              className="px-3.5 py-2 rounded-full border border-[#d5d5cf] bg-white hover:bg-[#f5f5f0] text-xs font-semibold text-[#11161a] disabled:opacity-40 shrink-0 transition"
+            >
+              Export CSV
+            </button>
+            <div className="relative flex-1 sm:w-72">
             <Search className="w-4 h-4 text-[#707e8c] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -756,6 +780,7 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-white border border-[#d5d5cf] focus:border-[#11161a] text-[#11161a] rounded-full pl-9 pr-4 py-2 text-xs font-mono outline-none shadow-sm transition"
             />
+            </div>
           </div>
         </div>
 
