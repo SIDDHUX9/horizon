@@ -5,8 +5,10 @@
  */
 
 const PROVIDER_BOILERPLATE_RE = /rejected the transaction.*read the provider's own logs/i;
+const PLACEHOLDER_NODE_RE = /^(object:\s*)?\[object [^\]]+\]$/i;
 const INSUFFICIENT_FUNDS_RE = /InsufficientFunds|insufficient\s+(funds|dust|balance)|not enough.*(dust|night|fee)/i;
 const USER_REJECTED_RE = /\[Rejected\]|user rejected|cancelled by user|declined/i;
+const PROTOCOL_V0_MISMATCH_RE = /protocol version 0|built for another one has to be built again/i;
 
 function extractNodeSummary(node) {
   if (node == null) return '';
@@ -15,7 +17,8 @@ function extractNodeSummary(node) {
 
   const code = typeof node.code === 'string' ? node.code.trim() : '';
   const reason = typeof node.reason === 'string' ? node.reason.trim() : '';
-  const message = typeof node.message === 'string' ? node.message.trim() : '';
+  const rawMessage = typeof node.message === 'string' ? node.message.trim() : '';
+  const message = rawMessage.replace(/^Error:\s*/i, '').trim();
   const name = typeof node.name === 'string' ? node.name.trim() : '';
 
   const parts = [];
@@ -28,7 +31,8 @@ function extractNodeSummary(node) {
     parts.push(name);
   }
 
-  return parts.join(' ').trim();
+  const combined = parts.join(' ').trim();
+  return PLACEHOLDER_NODE_RE.test(combined) ? '' : combined;
 }
 
 /**
@@ -82,6 +86,9 @@ export function formatProviderError(err, fallback = 'Transaction provider reject
   const selected = meaningful.length > 0 ? meaningful : chain;
   const combined = selected.join(' -> ');
 
+  if (PROTOCOL_V0_MISMATCH_RE.test(combined)) {
+    return `${combined} (Preview runs Ledger v9 epoch 2001100 while this Lace extension reported protocol version 0. Update/resync Lace, or deploy headlessly via "npm run deploy:live" with MIDNIGHT_MNEMONIC in .env.)`;
+  }
   if (INSUFFICIENT_FUNDS_RE.test(combined)) {
     return `${combined} (Ensure your connected Midnight Lace Preview wallet holds unlocked tDUST/tNIGHT for fees.)`;
   }

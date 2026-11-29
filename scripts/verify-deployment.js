@@ -2,11 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { verifyDeploymentClaim } from './lib/deployment-verification.js';
+import { loadEnvFile } from './lib/wallet-seed.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const ROOT_DIR = path.resolve(__dirname, '..');
+loadEnvFile(path.resolve(ROOT_DIR, '.env'));
 const RECORD_PATH = path.resolve(ROOT_DIR, 'src/contracts/deployed-contract.json');
 const REPORT_PATH = path.resolve(ROOT_DIR, 'src/contracts/deployment-verification.json');
 const INDEXER = process.env.MIDNIGHT_INDEXER || 'https://preview-service-v2-01.midnightexplorer.com/api/v1';

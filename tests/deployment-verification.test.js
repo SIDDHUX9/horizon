@@ -138,3 +138,41 @@ test('REST verification finds deploy linkage in transaction contractActions', as
   assert.equal(result.contractDeployedByTransaction, true);
   assert.equal(result.blockHeight, 42);
 });
+
+test('Public GraphQL v4 verification confirms ContractDeploy without projectId', async () => {
+  const fetchImpl = async (_url, options) => {
+    assert.equal(options.headers.project_id, undefined);
+    return jsonResponse({
+      data: {
+        contractAction: {
+          address: CONTRACT,
+          __typename: 'ContractDeploy',
+          transaction: {
+            hash: TX,
+            block: { height: 327615, hash: 'd'.repeat(64), timestamp: 1795983858002 },
+          },
+        },
+        transactions: [
+          {
+            hash: TX,
+            block: { height: 327615, hash: 'd'.repeat(64), timestamp: 1795983858002 },
+            contractActions: [{ address: CONTRACT, __typename: 'ContractDeploy' }],
+          },
+        ],
+      },
+    });
+  };
+
+  const result = await verifyDeploymentClaim({
+    indexer: 'https://indexer.preview.midnight.network/api/v4/graphql',
+    contractAddress: CONTRACT,
+    deployTxHash: TX,
+    fetchImpl,
+  });
+
+  assert.equal(result.source, 'indexer-graphql-v4');
+  assert.equal(result.contractFoundOnChain, true);
+  assert.equal(result.transactionFoundOnChain, true);
+  assert.equal(result.contractDeployedByTransaction, true);
+  assert.equal(result.blockHeight, 327615);
+});

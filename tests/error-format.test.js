@@ -55,3 +55,14 @@ test('formatProviderError handles nullish and string rejections cleanly', () => 
   assert.equal(formatProviderError(null, 'Custom fallback'), 'Custom fallback');
   assert.equal(formatProviderError('Plain RPC timeout'), 'Plain RPC timeout');
 });
+
+test('formatProviderError drops placeholder [object Object] noise and explains protocol v0 mismatch', () => {
+  const err = new Error(
+    'Error: These bytes are not a transaction of protocol version 0 at stage Unbound — that is the version this wallet is acting at, and a transaction built for another one has to be built again for it.',
+    { cause: { message: 'object: [object Object]' } }
+  );
+  const formatted = formatProviderError(err);
+  assert.doesNotMatch(formatted, /\[object Object\]/);
+  assert.match(formatted, /npm run deploy:live/);
+});
+

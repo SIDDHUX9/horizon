@@ -96,6 +96,89 @@ export async function verifyDeploymentClaim({
     };
   }
 
+  const cleanAddress = normalizeHex(contractAddress);
+  const cleanTx = normalizeHex(deployTxHash);
+  const publicGraphql =
+    !projectId && (graphqlUrl || /\/graphql\/?$/i.test(indexer || ''))
+      ? graphqlUrl || indexer
+      : null;
+
+  if (publicGraphql) {
+    const isIdentifier = cleanTx.length === 66;
+    const offsetClause = isIdentifier ? 'identifier: $txRef' : 'hash: $txRef';
+    const query = `
+      query VerifyHorizonDeploymentV4($address: HexEncoded!, $txRef: HexEncoded!) {
+        contractAction(address: $address) {
+          address
+          __typename
+          ... on ContractDeploy {
+            transaction {
+              hash
+              block {
+                height
+                hash
+                timestamp
+              }
+            }
+          }
+        }
+        transactions(offset: { ${offsetClause} }) {
+          hash
+          block {
+            height
+            hash
+            timestamp
+          }
+          contractActions {
+            address
+            __typename
+          }
+        }
+      }
+    `;
+    const json = await fetchJson(fetchImpl, publicGraphql, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        query,
+        variables: { address: cleanAddress, txRef: cleanTx },
+      }),
+    });
+    if (Array.isArray(json.errors) && json.errors.length > 0) {
+      throw new Error(json.errors.map((error) => error.message).join('; '));
+    }
+
+    const action = json.data?.contractAction;
+    const txList = Array.isArray(json.data?.transactions) ? json.data.transactions : [];
+    const matchedTx =
+      txList.find((entry) =>
+        isIdentifier
+          ? Array.isArray(entry?.contractActions) &&
+            entry.contractActions.some((ca) => sameHex(ca?.address, cleanAddress))
+          : sameHex(entry?.hash, cleanTx)
+      ) || null;
+    const canonicalHash = matchedTx?.hash || action?.transaction?.hash || '';
+
+    const contractFoundOnChain = sameHex(action?.address, cleanAddress);
+    const transactionFoundOnChain = Boolean(matchedTx);
+    const contractDeployedByTransaction =
+      contractFoundOnChain &&
+      transactionFoundOnChain &&
+      sameHex(action?.transaction?.hash, canonicalHash);
+
+    return {
+      source: 'indexer-graphql-v4',
+      contractFoundOnChain,
+      transactionFoundOnChain,
+      contractDeployedByTransaction,
+      blockHeight: matchedTx?.block?.height ?? action?.transaction?.block?.height ?? null,
+      blockHash: matchedTx?.block?.hash ?? action?.transaction?.block?.hash ?? null,
+      timestamp: matchedTx?.block?.timestamp ?? action?.transaction?.block?.timestamp ?? null,
+    };
+  }
+
   const base = indexer.replace(/\/$/, '');
   const txJson = await fetchJson(fetchImpl, `${base}/transactions/${encodeURIComponent(deployTxHash)}`);
   const txData = txJson.data;
