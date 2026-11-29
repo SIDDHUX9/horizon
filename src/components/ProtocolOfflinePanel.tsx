@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, ExternalLink, Play, Rocket, ShieldAlert, Wallet } from 'lucide-react';
 import { getDeploymentRecord } from '../services/deploymentGate';
 import { setDemoMode } from '../services/runtimeMode';
 import { explorerContractUrl, explorerTransactionUrl } from '../services/explorerUrls';
+import { checkLocalProofServer, type ProofServerHealth } from '../services/proofServerHealth';
 import type { HorizonDeployResult } from '../services/midnightProtocolClient';
 
 interface ProtocolOfflinePanelProps {
@@ -24,6 +25,11 @@ export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
   const [deploying, setDeploying] = useState(false);
   const [deployError, setDeployError] = useState<string | null>(null);
   const [deployResult, setDeployResult] = useState<HorizonDeployResult | null>(null);
+  const [proofServerHealth, setProofServerHealth] = useState<ProofServerHealth | null>(null);
+
+  useEffect(() => {
+    void checkLocalProofServer().then(setProofServerHealth);
+  }, []);
 
   const handleLaunchSandbox = () => {
     setDemoMode(true);
@@ -85,8 +91,18 @@ export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
                   <Rocket className="w-4 h-4 text-emerald-700" />
                   <span>Deploy Horizon Contract to Midnight ({record.network})</span>
                 </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white border border-[#d5d5cf] text-[#525f6c]">
-                  Requires Lace + Proof Server :6300
+                <span
+                  className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                    proofServerHealth?.reachable
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-white border-[#d5d5cf] text-[#525f6c]'
+                  }`}
+                >
+                  {proofServerHealth === null
+                    ? 'Checking Proof Server :6300…'
+                    : proofServerHealth.reachable
+                    ? `Proof Server :6300 ONLINE (${proofServerHealth.latencyMs}ms)`
+                    : 'Proof Server :6300 Not Detected'}
                 </span>
               </div>
               {!walletConnected ? (
