@@ -14,6 +14,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      events: path.resolve(__dirname, './src/shims/events.ts'),
+      assert: path.resolve(__dirname, './src/shims/assert.ts'),
     },
   },
   server: {
@@ -21,4 +23,3 @@ export default defineConfig({
     host: true,
   },
 });
-

@@ -138,6 +138,9 @@ export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
                       <span>{deploying ? 'Proving & Broadcasting…' : 'Deploy Contract Now'}</span>
                     </button>
                   </div>
+                  <p className="text-[11px] text-[#707e8c]">
+                    Midnight.js requires ≥ 16 chars with 3+ character types (uppercase, lowercase, digits, symbols) and no 4+ repeated/sequential characters.
+                  </p>
                 </form>
               )}
 
