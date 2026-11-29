@@ -8,7 +8,8 @@ import {
   Layers,
   FileCode2,
   Lock,
-  BookOpen
+  BookOpen,
+  Award
 } from 'lucide-react';
 import { formatNight } from '../contracts/horizonSimulator';
 import { ProtocolRoute } from '../services/router';
@@ -51,6 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'lender', label: 'Lend', icon: Coins },
     { id: 'loans', label: 'Loans', icon: Clock },
     { id: 'liquidate', label: 'Liquidate', icon: ShieldCheck },
+    { id: 'credit', label: 'Credit', icon: Award },
     { id: 'explorer', label: 'Explorer', icon: ExternalLink },
     { id: 'contract', label: 'Contract & ZKIR', icon: FileCode2 },
   ];

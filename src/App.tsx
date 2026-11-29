@@ -19,6 +19,8 @@ import { DemoModeBanner } from './components/DemoModeBanner';
 import { PrivateStatePasswordModal } from './components/PrivateStatePasswordModal';
 import { ProductionCircuitPanel } from './components/ProductionCircuitPanel';
 import { ProtocolOfflinePanel } from './components/ProtocolOfflinePanel';
+import { CreditProfileView } from './components/CreditProfileView';
+import { networkWireAuditor } from './services/networkAudit';
 import { 
   getAvailableMidnightWallets, 
   connectLaceWallet, 
@@ -131,6 +133,7 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
+    networkWireAuditor.installOnGlobal();
     checkLace();
     const fetchLiveData = async () => {
       const blocks = await MidnightLiveIndexer.getLatestBlocks(1);
@@ -138,9 +141,13 @@ export const App: React.FC = () => {
         setBlockHeight(blocks[0].height);
       }
       if (runtimeMode === 'production' && deploymentVerified) {
-        const latest = await MidnightLiveIndexer.getLatestTransactions(20);
+        const latest = deploymentContractAddress
+          ? await MidnightLiveIndexer.getContractTransactions(deploymentContractAddress, 20)
+          : await MidnightLiveIndexer.getLatestTransactions(20);
+        const txSource =
+          latest.length > 0 ? latest : await MidnightLiveIndexer.getLatestTransactions(20);
         setLiveTransactions(
-          latest.map((tx) => ({
+          txSource.map((tx) => ({
             tx_hash: tx.hash,
             block_height: tx.blockHeight,
             circuit: tx.entryPoint || tx.actionType,
@@ -192,6 +199,7 @@ export const App: React.FC = () => {
     else if (route === 'lender' || route === 'lend' || route === '/lend') cleanRoute = 'lender';
     else if (route === 'loans' || route === '/loans') cleanRoute = 'loans';
     else if (route === 'liquidate' || route === '/liquidate') cleanRoute = 'liquidate';
+    else if (route === 'credit' || route === '/credit' || route === 'score') cleanRoute = 'credit';
     else if (route === 'explorer' || route === '/explorer') cleanRoute = 'explorer';
     else if (route === 'contract' || route === 'contracts' || route === '/contract') cleanRoute = 'contract';
     else if (route === 'pitch' || route === 'architecture' || route === '/architecture') cleanRoute = 'pitch';
@@ -429,6 +437,9 @@ export const App: React.FC = () => {
 
   // CIRCUIT 2: Submit Snapshot
   const handleSnapshotSubmitted = async (borrower: string, snapshot: FinancialSnapshot): Promise<string> => {
+    networkWireAuditor.registerSensitiveToken('actual_income', snapshot.actual_income);
+    networkWireAuditor.registerSensitiveToken('existing_debt', snapshot.existing_debt);
+    networkWireAuditor.registerSensitiveToken('salt', snapshot.salt);
     if (!walletConnected || !userAddress) {
       setWalletModalOpen(true);
       showToast('Midnight Lace Wallet required to submit financial snapshot.', 'error');
@@ -467,6 +478,9 @@ export const App: React.FC = () => {
     collateral_deposit: bigint;
     snapshot_witness: FinancialSnapshot;
   }): Promise<ZKProofTrace> => {
+    networkWireAuditor.registerSensitiveToken('actual_income', params.snapshot_witness.actual_income);
+    networkWireAuditor.registerSensitiveToken('existing_debt', params.snapshot_witness.existing_debt);
+    networkWireAuditor.registerSensitiveToken('salt', params.snapshot_witness.salt);
     if (!walletConnected || !userAddress) {
       setWalletModalOpen(true);
       showToast('Midnight Lace Wallet required to request loan.', 'error');
@@ -901,6 +915,17 @@ export const App: React.FC = () => {
             ) : (
               <ProtocolOfflinePanel circuit="liquidate" />
             ))}
+
+          {activeTab === 'credit' && (
+            <CreditProfileView
+              loans={loans}
+              repayments={repayments}
+              currentCommitment={currentCommitment}
+              userAddress={userAddress}
+              runtimeMode={runtimeMode}
+              onNavigateToBorrow={() => handleNavigate('borrower')}
+            />
+          )}
 
           {activeTab === 'explorer' && (
             <TransparencyExplorer

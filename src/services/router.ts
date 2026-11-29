@@ -11,6 +11,7 @@ export type ProtocolRoute =
   | 'lender'
   | 'loans'
   | 'liquidate'
+  | 'credit'
   | 'explorer'
   | 'contract'
   | 'pitch';
@@ -22,6 +23,7 @@ export const ROUTE_MAP: Record<ProtocolRoute, string> = {
   lender: '/lend',
   loans: '/loans',
   liquidate: '/liquidate',
+  credit: '/credit',
   explorer: '/explorer',
   contract: '/contract',
   pitch: '/architecture',
@@ -43,6 +45,8 @@ export const PATH_TO_ROUTE: Record<string, ProtocolRoute> = {
   '/loan': 'loans',
   '/liquidate': 'liquidate',
   '/liquidation': 'liquidate',
+  '/credit': 'credit',
+  '/score': 'credit',
   '/explorer': 'explorer',
   '/transparency': 'explorer',
   '/contract': 'contract',
