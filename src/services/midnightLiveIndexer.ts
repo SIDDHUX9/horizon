@@ -34,7 +34,43 @@ const INDEXER_BASE = (
   'https://preview-service-v2-01.midnightexplorer.com/api/v1'
 ).replace(/\/$/, '');
 
+export interface IndexerHealth {
+  online: boolean;
+  blockHeight: number | null;
+  latencyMs: number;
+  endpoint: string;
+}
+
 export class MidnightLiveIndexer {
+  static getEndpoint(): string {
+    return INDEXER_BASE;
+  }
+
+  static async checkHealth(): Promise<IndexerHealth> {
+    const started = Date.now();
+    try {
+      const res = await fetch(`${INDEXER_BASE}/blocks/latest?limit=1`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const latest = json.data?.[0];
+      return {
+        online: true,
+        blockHeight: typeof latest?.height === 'number' ? latest.height : null,
+        latencyMs: Date.now() - started,
+        endpoint: INDEXER_BASE,
+      };
+    } catch {
+      return {
+        online: false,
+        blockHeight: null,
+        latencyMs: Date.now() - started,
+        endpoint: INDEXER_BASE,
+      };
+    }
+  }
+
   static async getLatestBlocks(limit = 5): Promise<MidnightBlock[]> {
     try {
       const res = await fetch(`${INDEXER_BASE}/blocks/latest?limit=${limit}`);
@@ -55,6 +91,37 @@ export class MidnightLiveIndexer {
       return json.data || [];
     } catch (err) {
       console.warn('Live indexer fetch error (txs):', err);
+      return [];
+    }
+  }
+
+  static async getContractTransactions(
+    contractAddress: string,
+    limit = 20
+  ): Promise<MidnightTx[]> {
+    const clean = contractAddress.replace(/^0x/i, '').toLowerCase();
+    if (!clean) return [];
+    try {
+      const search = await this.searchOnChain(clean);
+      const matches = Array.isArray(search?.matches) ? search.matches : [];
+      const txs: MidnightTx[] = matches
+        .filter((m: any) => m?.entityType === 'transaction' || m?.hash)
+        .slice(0, limit)
+        .map((m: any) => ({
+          hash: m.hash || m.id || '',
+          type: m.type || 'contract_call',
+          status: m.status || 'confirmed',
+          entryPoint: m.entryPoint || null,
+          actionType: m.actionType || 'ContractCall',
+          blockHeight: Number(m.blockHeight || 0),
+          timestamp: Number(m.timestamp || Date.now()),
+          paidFees: String(m.paidFees || '0'),
+        }))
+        .filter((tx: MidnightTx) => Boolean(tx.hash));
+      if (txs.length > 0) return txs;
+      return [];
+    } catch (err) {
+      console.warn('Contract transaction query failed:', err);
       return [];
     }
   }
