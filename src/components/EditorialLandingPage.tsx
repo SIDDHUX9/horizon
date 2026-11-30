@@ -661,9 +661,9 @@ export const EditorialLandingPage: React.FC<EditorialLandingPageProps> = ({
       {/* 6. CLEAN FOOTER */}
       {/* ========================================================================= */}
       <footer className="w-full bg-[#fbfbf9] border-t border-[#eaeae5] py-10">
-        <div className="max-w-7xl mx-auto px-6 sm:px-12 flex flex-col sm:flex-row items-center justify-between gap-6 text-sm text-[#4b5563]">
+        <div className="max-w-7xl mx-auto px-6 sm:px-10 flex flex-col lg:flex-row items-center justify-between gap-6 text-sm text-[#4b5563]">
           {/* Brand */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0 whitespace-nowrap">
             <span className="font-extrabold tracking-[0.18em] text-[#11161a] uppercase text-base">
               H O R I Z O N
             </span>
@@ -672,15 +672,12 @@ export const EditorialLandingPage: React.FC<EditorialLandingPageProps> = ({
           </div>
 
           {/* Links */}
-          <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-7 text-sm font-medium text-[#4b5563]">
+          <div className="flex flex-wrap items-center justify-center gap-5 xl:gap-6 text-sm font-medium text-[#4b5563] whitespace-nowrap">
             <button type="button" onClick={() => onNavigate('whitepaper')} className="hover:text-black transition-colors font-semibold text-[#11161a]">
               Whitepaper
             </button>
             <button type="button" onClick={() => onNavigate('borrower')} className="hover:text-black transition-colors">
               Borrower Studio
-            </button>
-            <button type="button" onClick={() => onNavigate('lender')} className="hover:text-black transition-colors">
-              Lender Pools
             </button>
             <button type="button" onClick={() => onNavigate('contract')} className="hover:text-black transition-colors">
               Docs &amp; ZKIR
@@ -719,7 +716,7 @@ export const EditorialLandingPage: React.FC<EditorialLandingPageProps> = ({
           </div>
 
           {/* Midnight Badge */}
-          <div className="flex items-center gap-2.5 text-sm font-medium text-[#4b5563]">
+          <div className="flex items-center gap-2.5 text-sm font-medium text-[#4b5563] shrink-0 whitespace-nowrap">
             <span>Built on Midnight</span>
             <div className="w-4 h-4 rounded-full border border-current flex items-center justify-center overflow-hidden">
               <div className="w-1/2 h-full bg-current" />
