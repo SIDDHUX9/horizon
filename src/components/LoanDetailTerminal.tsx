@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Loan, LoanStatus, RepaymentEvent } from '../types/horizon';
-import { formatBps, formatNight } from '../contracts/horizonSimulator';
+import { formatBps, formatNight } from '../services/formatters';
 import {
   calculateInstallmentPlan,
   calculateRemainingDue,

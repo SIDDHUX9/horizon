@@ -11,7 +11,7 @@ import {
   Flame
 } from 'lucide-react';
 import { Loan, LoanStatus } from '../types/horizon';
-import { formatNight, formatBps } from '../contracts/horizonSimulator';
+import { formatNight, formatBps } from '../services/formatters';
 import { calculateTermElapsedPct } from '../services/loanMath';
 
 interface LiquidationTerminalProps {
@@ -77,7 +77,7 @@ export const LiquidationTerminal: React.FC<LiquidationTerminalProps> = ({
         <div className="p-4 rounded-2xl bg-white/90 backdrop-blur-xs border border-[#eaeae5] space-y-2.5 shrink-0 relative z-10 shadow-xs">
           <div className="text-xs font-bold text-[#11161a] flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-[#525f6c]" />
-            <span>Simulate Time Expiration:</span>
+            <span>Advance Block Time:</span>
           </div>
           <div className="flex items-center gap-2">
             <button
