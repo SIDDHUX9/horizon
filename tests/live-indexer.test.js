@@ -13,4 +13,5 @@ test('MidnightLiveIndexer exposes GraphQL v4 getContractDeployDetails query and 
   assert.match(src, /contractAction\(address:\$a\)/);
   assert.match(src, /\.\.\. on ContractDeploy/);
   assert.match(src, /\^\[0-9a-f\]\{64\}\$/);
+  assert.match(src, /getNetworkPreset/);
 });

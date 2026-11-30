@@ -25,14 +25,19 @@ export interface NetworkStats {
   network: string;
 }
 
+import { getNetworkPreset } from './networkPresets';
+
 /**
  * Public indexer endpoint. Override for preprod/mainnet with VITE_INDEXER_URL;
  * wallet-provided endpoints remain authoritative for contract calls.
  */
+const DEFAULT_PRESET = getNetworkPreset(import.meta.env.VITE_MIDNIGHT_NETWORK || 'preview');
 const INDEXER_BASE = (
   import.meta.env.VITE_INDEXER_URL ||
+  DEFAULT_PRESET.indexerRestUrl ||
   'https://preview-service-v2-01.midnightexplorer.com/api/v1'
 ).replace(/\/$/, '');
+const DEFAULT_GRAPHQL_URL = DEFAULT_PRESET.indexerGraphqlUrl;
 
 export interface IndexerHealth {
   online: boolean;
@@ -137,7 +142,7 @@ export class MidnightLiveIndexer {
 
   static async getContractDeployDetails(
     contractAddress: string,
-    graphqlUrl = 'https://indexer.preview.midnight.network/api/v4/graphql',
+    graphqlUrl = DEFAULT_GRAPHQL_URL,
     fetchImpl: typeof fetch = fetch
   ): Promise<ContractDeployDetails | null> {
     const clean = contractAddress.replace(/^0x/i, '').toLowerCase();
