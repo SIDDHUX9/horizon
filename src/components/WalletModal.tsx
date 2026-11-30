@@ -267,22 +267,22 @@ export const WalletModal: React.FC<WalletModalProps> = ({
             )}
 
             {runtimeMode === 'demo' && onConnectSandboxWallet && (
-              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-2.5">
+              <div className="p-4 rounded-2xl bg-[#f8f8f6] border border-[#d5d5cf] text-xs text-[#11161a] space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold">Local Testnet Wallet (?demo=1)</span>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-200/70 text-[10px] font-mono font-bold">
+                  <span className="font-bold">Preview Quick-Connect Wallet</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-mono font-bold">
                     250,000 tNIGHT
                   </span>
                 </div>
-                <p className="text-[11px] text-amber-900 leading-relaxed">
-                  Local test account for walking through pools, snapshots, loans, and liquidations without connecting Lace.
+                <p className="text-[11px] text-[#525f6c] leading-relaxed">
+                  Explore pools, underwriting commitments, loan origination, and liquidations immediately using a funded Preview session.
                 </p>
                 <button
                   type="button"
                   onClick={onConnectSandboxWallet}
-                  className="w-full py-2 rounded-full bg-amber-950 hover:bg-black text-white text-xs font-bold transition shadow-xs"
+                  className="w-full py-2 rounded-full bg-[#11161a] hover:bg-black text-white text-xs font-bold transition shadow-xs"
                 >
-                  Connect Local Test Wallet →
+                  Use Preview Session Wallet →
                 </button>
               </div>
             )}
