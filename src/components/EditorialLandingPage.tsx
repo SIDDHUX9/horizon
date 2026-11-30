@@ -531,7 +531,90 @@ export const EditorialLandingPage: React.FC<EditorialLandingPageProps> = ({
       </section>
 
       {/* ========================================================================= */}
-      {/* 5. A BRIGHTER FINANCIAL FUTURE (COASTAL SUNSET BANNER) */}
+      {/* 5. THE PROOF LIFECYCLE */}
+      {/* ========================================================================= */}
+      <section className="w-full bg-[#fbfbf9] py-20 sm:py-28 border-t border-[#eeeee9]">
+        <div className="max-w-7xl mx-auto px-6 sm:px-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
+            {/* Left Column: Minimalist Architectural Artwork */}
+            <div className="lg:col-span-6">
+              <div className="rounded-3xl overflow-hidden border border-[#e6e5df] bg-[#f3f2ee] shadow-sm">
+                <img
+                  src="/lifecycle-horizon.jpg"
+                  alt="Translucent architectural glass arch and basalt ledger monolith on cream limestone"
+                  className="w-full h-72 sm:h-[420px] object-cover"
+                />
+              </div>
+            </div>
+
+            {/* Right Column: Editorial Copy & Lifecycle Stages */}
+            <div className="lg:col-span-6 space-y-6">
+              <div>
+                <div className="text-xs sm:text-sm font-sans tracking-[0.25em] text-[#525f6c] uppercase font-bold">
+                  THE PROOF LIFECYCLE
+                </div>
+                <h2 className="font-serif text-4xl sm:text-5xl text-[#11161a] font-normal leading-[1.1] mt-4">
+                  Settled in<br />
+                  zero knowledge.
+                </h2>
+                <p className="mt-4 text-base sm:text-lg text-[#374151] leading-relaxed font-sans">
+                  Every loan moves through a deterministic sequence enforced by compiled Compact circuits—never exposing raw borrower spreadsheets or counterparties on-chain.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                <div className="rounded-2xl bg-[#f3f2ee] border border-[#e6e5df] p-4 space-y-1">
+                  <div className="font-mono text-[11px] font-bold text-[#525f6c]">01 • WITNESS COMMIT</div>
+                  <div className="text-sm font-semibold text-[#11161a]">Local Financial Hash</div>
+                  <p className="text-xs text-[#4b5563] leading-relaxed">
+                    Income, debt, and salt stay encrypted in browser state while publishing only a SHA commitment.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#f3f2ee] border border-[#e6e5df] p-4 space-y-1">
+                  <div className="font-mono text-[11px] font-bold text-[#525f6c]">02 • CIRCUIT PROVING</div>
+                  <div className="text-sm font-semibold text-[#11161a]">Inequality Verification</div>
+                  <p className="text-xs text-[#4b5563] leading-relaxed">
+                    DTI ceilings and collateral floors are proved locally via compiled ZKIR circuits.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#f3f2ee] border border-[#e6e5df] p-4 space-y-1">
+                  <div className="font-mono text-[11px] font-bold text-[#525f6c]">03 • LEDGER ESCROW</div>
+                  <div className="text-sm font-semibold text-[#11161a]">Instant Pool Settlement</div>
+                  <p className="text-xs text-[#4b5563] leading-relaxed">
+                    Principal disburses cleanly on Midnight while collateral stays locked until payoff.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#f3f2ee] border border-[#e6e5df] p-4 space-y-1">
+                  <div className="font-mono text-[11px] font-bold text-[#525f6c]">04 • CLEAN AUDIT</div>
+                  <div className="text-sm font-semibold text-[#11161a]">Verifiable Finality</div>
+                  <p className="text-xs text-[#4b5563] leading-relaxed">
+                    Repayments release escrow automatically without leaking credit history.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6 pt-2">
+                <button
+                  onClick={() => onNavigate('contract')}
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#11161a] hover:text-cyan-700 transition-colors group"
+                >
+                  <span>Inspect Compact &amp; ZKIR</span>
+                  <span className="group-hover:translate-x-1 transition-transform font-bold">→</span>
+                </button>
+                <button
+                  onClick={() => onNavigate('explorer')}
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#525f6c] hover:text-[#11161a] transition-colors"
+                >
+                  <span>Explore live contract state</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================================= */}
+      {/* 6. A BRIGHTER FINANCIAL FUTURE (COASTAL SUNSET BANNER) */}
       {/* ========================================================================= */}
       <section className="w-full bg-[#fbfbf9] pb-24 sm:pb-32 px-4 sm:px-8">
         <div className="max-w-7xl mx-auto rounded-3xl overflow-hidden bg-[#090e14] shadow-2xl relative min-h-[380px] sm:min-h-[420px] flex flex-col md:flex-row items-stretch">
