@@ -63,7 +63,7 @@ export const SandboxGuideBanner: React.FC<SandboxGuideBannerProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-semibold text-amber-950">
           <Compass className="w-4 h-4 text-amber-700" />
-          <span>Interactive Sandbox Walkthrough</span>
+          <span>Local Protocol Walkthrough</span>
           <span className="rounded-full bg-white border border-amber-200 px-2 py-0.5 font-mono text-[10px]">
             {completedCount}/{steps.length} complete
           </span>
