@@ -16,6 +16,7 @@
     "deploy:live": "node scripts/deploy-live.js",
     "verify:deployment": "node scripts/verify-deployment.js",
     "check:live": "node scripts/verify-live-contract.js",
+    "inspect:state": "node scripts/inspect-state.js",
     "confirm:deployment": "node scripts/confirm-deployment.js",
     "verify:artifacts": "node scripts/verify-artifacts.js",
     "verify:build": "node scripts/verify-build-artifacts.js",
