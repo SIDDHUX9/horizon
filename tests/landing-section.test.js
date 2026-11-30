@@ -14,3 +14,11 @@ test('EditorialLandingPage includes The Proof Lifecycle section backed by local 
   assert.match(landing, /\/lifecycle-horizon\.jpg/);
   assert.equal(fs.existsSync(path.join(root, 'public/lifecycle-horizon.jpg')), true);
 });
+
+test('EditorialLandingPage footer omits Discord and links deployed contract, GitHub, and X', () => {
+  const landing = fs.readFileSync(path.join(root, 'src/components/EditorialLandingPage.tsx'), 'utf8');
+  assert.equal(/discord/i.test(landing), false);
+  assert.ok(landing.includes('https://github.com/siddhux9/horizon'));
+  assert.ok(landing.includes('https://x.com/siddhu_3116'));
+  assert.ok(landing.includes('explorerContractUrl(deployedContractAddress)'));
+});

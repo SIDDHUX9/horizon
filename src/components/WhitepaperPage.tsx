@@ -722,12 +722,38 @@ Full specification available in WHITEPAPER.md.`;
             <span className="font-medium">Midnight Preview Technical Specification v2.0</span>
           </div>
 
-          <div className="flex items-center gap-6 text-sm font-medium">
+          <div className="flex flex-wrap items-center justify-center gap-5 text-sm font-medium">
             <button type="button" onClick={() => onNavigate('landing')} className="hover:text-[#11161a] transition">Home</button>
             <button type="button" onClick={() => onNavigate('borrower')} className="hover:text-[#11161a] transition">Borrow</button>
             <button type="button" onClick={() => onNavigate('lender')} className="hover:text-[#11161a] transition">Lend</button>
             <button type="button" onClick={() => onNavigate('explorer')} className="hover:text-[#11161a] transition">Explorer</button>
             <button type="button" onClick={() => onNavigate('contract')} className="hover:text-[#11161a] transition">Contract</button>
+            {contractAddress && (
+              <a
+                href={explorerContractUrl(contractAddress)}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-[#11161a] transition"
+              >
+                Deployed Contract
+              </a>
+            )}
+            <a
+              href="https://github.com/siddhux9/horizon"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-[#11161a] transition"
+            >
+              GitHub
+            </a>
+            <a
+              href="https://x.com/siddhu_3116"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-[#11161a] transition"
+            >
+              X (@siddhu_3116)
+            </a>
           </div>
         </div>
       </footer>

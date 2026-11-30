@@ -21,6 +21,11 @@ export const EditorialLandingPage: React.FC<EditorialLandingPageProps> = ({
   blockHeight,
 }) => {
 
+  const deployedContractAddress = getDeploymentRecord()?.contractAddress;
+  const deployedContractHref = deployedContractAddress
+    ? explorerContractUrl(deployedContractAddress)
+    : undefined;
+
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
@@ -667,21 +672,49 @@ export const EditorialLandingPage: React.FC<EditorialLandingPageProps> = ({
           </div>
 
           {/* Links */}
-          <div className="flex items-center gap-8 text-sm font-medium text-[#4b5563]">
-            <button onClick={() => onNavigate('whitepaper')} className="hover:text-black transition-colors font-semibold text-[#11161a]">
+          <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-7 text-sm font-medium text-[#4b5563]">
+            <button type="button" onClick={() => onNavigate('whitepaper')} className="hover:text-black transition-colors font-semibold text-[#11161a]">
               Whitepaper
             </button>
-            <button onClick={() => onNavigate('contract')} className="hover:text-black transition-colors">
+            <button type="button" onClick={() => onNavigate('borrower')} className="hover:text-black transition-colors">
+              Borrower Studio
+            </button>
+            <button type="button" onClick={() => onNavigate('lender')} className="hover:text-black transition-colors">
+              Lender Pools
+            </button>
+            <button type="button" onClick={() => onNavigate('contract')} className="hover:text-black transition-colors">
               Docs &amp; ZKIR
             </button>
-            <button onClick={() => onNavigate('contract')} className="hover:text-black transition-colors">
+            {deployedContractHref ? (
+              <a
+                href={deployedContractHref}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-black transition-colors"
+                title={deployedContractAddress || undefined}
+              >
+                Deployed Contract
+              </a>
+            ) : (
+              <button type="button" onClick={() => onNavigate('explorer')} className="hover:text-black transition-colors">
+                Deployed Contract
+              </button>
+            )}
+            <a
+              href="https://github.com/siddhux9/horizon"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-black transition-colors"
+            >
               GitHub
-            </button>
-            <a href="https://twitter.com" target="_blank" rel="noreferrer" className="hover:text-black transition-colors">
-              Twitter
             </a>
-            <a href="https://discord.com" target="_blank" rel="noreferrer" className="hover:text-black transition-colors">
-              Discord
+            <a
+              href="https://x.com/siddhu_3116"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-black transition-colors"
+            >
+              X (@siddhu_3116)
             </a>
           </div>
 

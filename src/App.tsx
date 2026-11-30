@@ -31,7 +31,7 @@ import {
 import { MidnightLiveIndexer } from './services/midnightLiveIndexer';
 import { getRuntimeMode, setDemoMode, assertDemoMode, RuntimeMode } from './services/runtimeMode';
 import { getDeploymentRecord, isDeploymentVerified } from './services/deploymentGate';
-import { explorerTransactionUrl } from './services/explorerUrls';
+import { explorerContractUrl, explorerTransactionUrl } from './services/explorerUrls';
 import type { HorizonDeployResult, MidnightProtocolClient } from './services/midnightProtocolClient';
 import {
   addressToBytes32,
@@ -1060,14 +1060,40 @@ export const App: React.FC = () => {
             <span className="text-[#d5d5cf]">|</span>
             <span className="text-[#525f6c] font-medium">Zero-Knowledge Private Credit Protocol</span>
           </div>
-          <div className="flex items-center gap-6 text-[#525f6c] font-medium">
-            <button onClick={() => handleNavigate('landing')} className="hover:text-[#11161a] transition">Home</button>
-            <button onClick={() => handleNavigate('whitepaper')} className="hover:text-[#11161a] transition">Whitepaper</button>
-            <button onClick={() => handleNavigate('borrower')} className="hover:text-[#11161a] transition">Borrow</button>
-            <button onClick={() => handleNavigate('lender')} className="hover:text-[#11161a] transition">Lend</button>
-            <button onClick={() => handleNavigate('credit')} className="hover:text-[#11161a] transition">Credit</button>
-            <button onClick={() => handleNavigate('explorer')} className="hover:text-[#11161a] transition">Explorer</button>
-            <button onClick={() => handleNavigate('contract')} className="hover:text-[#11161a] transition">Contract</button>
+          <div className="flex flex-wrap items-center justify-center gap-5 text-[#525f6c] font-medium">
+            <button type="button" onClick={() => handleNavigate('landing')} className="hover:text-[#11161a] transition">Home</button>
+            <button type="button" onClick={() => handleNavigate('whitepaper')} className="hover:text-[#11161a] transition">Whitepaper</button>
+            <button type="button" onClick={() => handleNavigate('borrower')} className="hover:text-[#11161a] transition">Borrow</button>
+            <button type="button" onClick={() => handleNavigate('lender')} className="hover:text-[#11161a] transition">Lend</button>
+            <button type="button" onClick={() => handleNavigate('credit')} className="hover:text-[#11161a] transition">Credit</button>
+            <button type="button" onClick={() => handleNavigate('explorer')} className="hover:text-[#11161a] transition">Explorer</button>
+            <button type="button" onClick={() => handleNavigate('contract')} className="hover:text-[#11161a] transition">Contract</button>
+            {deploymentContractAddress && (
+              <a
+                href={explorerContractUrl(deploymentContractAddress)}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-[#11161a] transition"
+              >
+                Deployed Contract
+              </a>
+            )}
+            <a
+              href="https://github.com/siddhux9/horizon"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-[#11161a] transition"
+            >
+              GitHub
+            </a>
+            <a
+              href="https://x.com/siddhu_3116"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-[#11161a] transition"
+            >
+              X (@siddhu_3116)
+            </a>
           </div>
         </div>
       </footer>
