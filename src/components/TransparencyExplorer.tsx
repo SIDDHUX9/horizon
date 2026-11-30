@@ -34,6 +34,7 @@ import { networkWireAuditor, type NetworkAuditEvent } from '../services/networkA
 import { serializeRowsToCsv, triggerCsvDownload } from '../services/csvExport';
 import { buildProtocolAuditMarkdown, triggerMarkdownDownload } from '../services/auditReportExport';
 import { calculateProtocolMetrics } from '../services/portfolioAnalytics';
+import { filterExplorerTransactions } from '../services/txExplorerFilter';
 import { RuntimeMode } from '../services/runtimeMode';
 import {
   explorerBlockUrl,
@@ -177,18 +178,9 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
   const associatedPool = activeLoan ? poolList.find((p) => p && p.pool_id === activeLoan.pool_id) || poolList[0] || null : null;
   const loanRepayments = activeLoan ? repaymentList.filter((r) => r && r.loan_id === activeLoan.loan_id) : [];
 
-  const filteredTx = txList.filter((tx) => {
-    if (!tx || typeof tx !== 'object') return false;
-    const matchesCircuit = filterCircuit === 'ALL' || tx.circuit === filterCircuit;
-    const txHash = String(tx.tx_hash || '');
-    const circuit = String(tx.circuit || '');
-    const caller = String(tx.caller || '');
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      txHash.toLowerCase().includes(q) ||
-      circuit.toLowerCase().includes(q) ||
-      caller.toLowerCase().includes(q);
-    return matchesCircuit && matchesSearch;
+  const filteredTx = filterExplorerTransactions(txList, {
+    circuitFilter: filterCircuit,
+    searchQuery,
   });
 
   return (
