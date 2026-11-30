@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectErrorChain, formatProviderError } from '../src/services/errorFormat.js';
+import { collectErrorChain, formatProviderError, formatProviderErrorWithHint } from '../src/services/errorFormat.js';
 
 test('formatProviderError unwraps Midnight ProviderFailedError boilerplate to inner cause', () => {
   const leaf = Object.assign(new Error('DAppConnectorAPIError'), {
@@ -64,5 +64,10 @@ test('formatProviderError drops placeholder [object Object] noise and explains p
   const formatted = formatProviderError(err);
   assert.doesNotMatch(formatted, /\[object Object\]/);
   assert.match(formatted, /npm run deploy:live/);
+});
+
+test('formatProviderErrorWithHint appends local proof server recovery guidance', () => {
+  const formatted = formatProviderErrorWithHint(new Error('connect ECONNREFUSED 127.0.0.1:6300'));
+  assert.match(formatted, /6300/);
 });
 

@@ -1,11 +1,11 @@
+import { DEFAULT_PROOF_SERVER_URL, normalizeProofServerUrl } from './proofServerConfig';
+
 export interface ProofServerHealth {
   readonly reachable: boolean;
   readonly url: string;
   readonly status?: number;
   readonly latencyMs: number;
 }
-
-const DEFAULT_PROOF_SERVER_URL = 'http://127.0.0.1:6300';
 
 /**
  * Probes the local Midnight proof server (`docker compose up -d horizon-proof-server`)
@@ -14,19 +14,20 @@ const DEFAULT_PROOF_SERVER_URL = 'http://127.0.0.1:6300';
 export async function checkLocalProofServer(
   url = DEFAULT_PROOF_SERVER_URL
 ): Promise<ProofServerHealth> {
+  const normalizedUrl = normalizeProofServerUrl(url);
   const started = Date.now();
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(2500) });
+    const response = await fetch(normalizedUrl, { signal: AbortSignal.timeout(2500) });
     return {
       reachable: true,
-      url,
+      url: normalizedUrl,
       status: response.status,
       latencyMs: Date.now() - started,
     };
   } catch {
     return {
       reachable: false,
-      url,
+      url: normalizedUrl,
       latencyMs: Date.now() - started,
     };
   }

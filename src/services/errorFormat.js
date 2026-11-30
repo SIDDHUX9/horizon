@@ -4,6 +4,8 @@
  * into a concise diagnostic string without exposing raw tx hex blobs.
  */
 
+import { classifyInfrastructureError } from './errorRecoveryHints.js';
+
 const PROVIDER_BOILERPLATE_RE = /rejected the transaction.*read the provider's own logs/i;
 const PLACEHOLDER_NODE_RE = /^(object:\s*)?\[object [^\]]+\]$/i;
 const INSUFFICIENT_FUNDS_RE = /InsufficientFunds|insufficient\s+(funds|dust|balance)|not enough.*(dust|night|fee)/i;
@@ -96,4 +98,14 @@ export function formatProviderError(err, fallback = 'Transaction provider reject
     return `${combined} (Transaction approval was declined in Lace.)`;
   }
   return combined;
+}
+
+/**
+ * Formats an error and appends secondary infrastructure recovery guidance
+ * (proof server :6300, LevelDB lock, network timeout) when applicable.
+ */
+export function formatProviderErrorWithHint(err, fallback = 'Transaction provider rejected the request.') {
+  const formatted = formatProviderError(err, fallback);
+  const infra = classifyInfrastructureError(formatted);
+  return infra.hint ? `${formatted} (${infra.hint})` : formatted;
 }
