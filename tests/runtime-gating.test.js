@@ -8,21 +8,29 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(dir, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('production mode is default; interactive sandbox is explicit opt-in', () => {
+test('interactive default mode upgrades explicitly to live production on ?live=1 or ?demo=0', () => {
   const source = read('src/services/runtimeMode.ts');
   assert.match(source, /VITE_DEMO_MODE === 'true'/);
-  assert.match(source, /hasExplicitDemoFlag\(\) \? 'demo' : 'production'/);
-  assert.match(source, /params\.get\('demo'\)/);
-  assert.match(source, /if \(queryFlag === '0' \|\| queryFlag === 'false'\) return false;/);
+  assert.match(source, /hasExplicitLiveFlag\(\) \? 'production' : 'demo'/);
+  assert.match(source, /params\.get\('live'\)/);
+  assert.match(source, /demoFlag === '0' \|\| demoFlag === 'false'/);
 });
 
-test('status banner is non-dismissible when not deployed and distinguishes sandbox from live mode', () => {
+test('status banner hides by default when deployed and warns only on undeployed live mode', () => {
   const banner = read('src/components/DemoModeBanner.tsx');
-  assert.ok(banner.includes("isDemo ? 'Local Testnet Session' : 'Network Deployment Required'"));
   assert.ok(banner.includes('isDeploymentVerified()'));
+  assert.ok(banner.includes("if (mode === 'demo' || verified)"));
   assert.ok(!banner.includes('Dismiss banner'));
   assert.ok(!banner.includes('Enter Sandbox'));
   assert.ok(!banner.includes('Simulated'));
+});
+
+test('Header and ProofServerSetupModal expose Docker Proof Server setup guidance', () => {
+  const header = read('src/components/Header.tsx');
+  const modal = read('src/components/ProofServerSetupModal.tsx');
+  assert.ok(header.includes('Unlock full potential by setting up Docker Proof Server'));
+  assert.ok(modal.includes('Unlock full potential by setting up Docker Proof Server'));
+  assert.ok(modal.includes('docker run -d --name midnight-proof-server -p 6300:6300'));
 });
 
 test('demo simulator is constructed only when a demo handler uses it', () => {

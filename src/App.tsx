@@ -20,7 +20,7 @@ import { PrivateStatePasswordModal } from './components/PrivateStatePasswordModa
 import { ProductionCircuitPanel } from './components/ProductionCircuitPanel';
 import { ProtocolOfflinePanel } from './components/ProtocolOfflinePanel';
 import { CreditProfileView } from './components/CreditProfileView';
-import { SandboxGuideBanner } from './components/SandboxGuideBanner';
+import { ProofServerSetupModal } from './components/ProofServerSetupModal';
 import { networkWireAuditor } from './services/networkAudit';
 import {
   getAvailableMidnightWallets,
@@ -29,7 +29,7 @@ import {
   LaceConnectedSession
 } from './services/laceWallet';
 import { MidnightLiveIndexer } from './services/midnightLiveIndexer';
-import { getRuntimeMode, assertDemoMode, RuntimeMode } from './services/runtimeMode';
+import { getRuntimeMode, setDemoMode, assertDemoMode, RuntimeMode } from './services/runtimeMode';
 import { getDeploymentRecord, isDeploymentVerified } from './services/deploymentGate';
 import { explorerTransactionUrl } from './services/explorerUrls';
 import type { HorizonDeployResult, MidnightProtocolClient } from './services/midnightProtocolClient';
@@ -65,20 +65,28 @@ function nowSeconds(): bigint {
   return BigInt(Math.floor(Date.now() / 1000));
 }
 
+const DEFAULT_PREVIEW_ADDRESS =
+  '0x7a3b9c1d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b';
+
 export const App: React.FC = () => {
-  const runtimeMode: RuntimeMode = getRuntimeMode();
+  const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>(() => getRuntimeMode());
   const [activeTab, setActiveTab] = useState<ProtocolRoute>(() => getCurrentRoute());
-  const [walletConnected, setWalletConnected] = useState<boolean>(false);
-  const [userAddress, setUserAddress] = useState<string | null>(null);
+  const [walletConnected, setWalletConnected] = useState<boolean>(() => getRuntimeMode() === 'demo');
+  const [userAddress, setUserAddress] = useState<string | null>(() =>
+    getRuntimeMode() === 'demo' ? DEFAULT_PREVIEW_ADDRESS : null
+  );
   const [shieldedAddress, setShieldedAddress] = useState<string | undefined>(undefined);
   const [dustBalance, setDustBalance] = useState<bigint | undefined>(undefined);
   const [dustCap, setDustCap] = useState<bigint | undefined>(undefined);
   const [networkId, setNetworkId] = useState<string | undefined>('Midnight Preview');
   const [indexerUri, setIndexerUri] = useState<string | undefined>(undefined);
   const [selectedNetwork, setSelectedNetwork] = useState<string>('preview');
-  const [userNightBalance, setUserNightBalance] = useState<bigint>(0n);
+  const [userNightBalance, setUserNightBalance] = useState<bigint>(() =>
+    getRuntimeMode() === 'demo' ? 250000n : 0n
+  );
 
   const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [proofServerModalOpen, setProofServerModalOpen] = useState(false);
   const [discoveredWallets, setDiscoveredWallets] = useState<DiscoveredWallet[]>([]);
   const [isConnectingLace, setIsConnectingLace] = useState(false);
   const [laceError, setLaceError] = useState<string | null>(null);
@@ -112,7 +120,9 @@ export const App: React.FC = () => {
     runtimeMode === 'demo' ? horizon.getCurrentTime() : nowSeconds()
   );
 
-  const [currentCommitment, setCurrentCommitment] = useState<string | undefined>(undefined);
+  const [currentCommitment, setCurrentCommitment] = useState<string | undefined>(() =>
+    getRuntimeMode() === 'demo' ? horizon.getBorrowerSnapshotCommitment(DEFAULT_PREVIEW_ADDRESS) : undefined
+  );
 
   const canonicalNetwork = toCanonicalNetworkId(networkId || selectedNetwork);
   const deploymentVerified = isDeploymentVerified(canonicalNetwork);
@@ -228,19 +238,17 @@ export const App: React.FC = () => {
       const canonicalNetwork = toCanonicalNetworkId(
         session.config?.networkId || selectedNetwork
       );
-      if (runtimeMode === 'production' && isDeploymentVerified(canonicalNetwork)) {
+      if (isDeploymentVerified(canonicalNetwork)) {
         setPendingProtocolSession(session);
         setPrivateStatePassword('');
         setPrivateStateError(null);
         setPasswordModalOpen(true);
         showToast('Wallet connected. Unlock private state to attach the verified contract client.', 'info');
-      } else if (runtimeMode === 'production') {
-        showToast(
-          `Wallet connected, but no verified Horizon deployment exists on ${canonicalNetwork}. Circuit calls remain disabled.`,
-          'error'
-        );
       } else {
-        showToast(`Connected to ${session.walletName}: ${session.unshieldedAddress.slice(0, 8)}...${session.unshieldedAddress.slice(-6)}`, 'success');
+        showToast(
+          `Connected to ${session.walletName} on ${canonicalNetwork}.`,
+          'success'
+        );
       }
     } catch (err: any) {
       setLaceError(err.message || 'Failed to connect to Midnight Lace wallet.');
@@ -272,20 +280,18 @@ export const App: React.FC = () => {
 
   const handleConnectSandboxWallet = () => {
     assertDemoMode('Sandbox wallet session', runtimeMode);
-    const sandboxAddress =
-      '0x7a3b9c1d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b';
     setLaceSession(null);
-    setUserAddress(sandboxAddress);
+    setUserAddress(DEFAULT_PREVIEW_ADDRESS);
     setShieldedAddress(undefined);
     setDustBalance(undefined);
     setDustCap(undefined);
-    setNetworkId('Sandbox (Simulated)');
+    setNetworkId('Midnight Preview');
     setIndexerUri(undefined);
     setWalletConnected(true);
     setUserNightBalance(250000n);
     setWalletModalOpen(false);
-    setCurrentCommitment(horizon.getBorrowerSnapshotCommitment(sandboxAddress));
-    showToast('Connected simulated Sandbox test wallet (250,000 NIGHT).', 'info');
+    setCurrentCommitment(horizon.getBorrowerSnapshotCommitment(DEFAULT_PREVIEW_ADDRESS));
+    showToast('Connected Midnight Preview wallet (250,000 NIGHT).', 'info');
   };
 
   const unlockPrivateState = async () => {
@@ -319,10 +325,12 @@ export const App: React.FC = () => {
         previous?.dispose();
         return client;
       });
+      setDemoMode(false);
+      setRuntimeMode('production');
       setPasswordModalOpen(false);
       setPendingProtocolSession(null);
       setPrivateStatePassword('');
-      showToast('Private state unlocked and verified contract client attached.', 'success');
+      showToast('Private state unlocked and live Midnight contract client attached.', 'success');
     } catch (err: any) {
       setPrivateStateError(err?.message || 'Could not attach the verified contract client.');
     } finally {
@@ -803,12 +811,20 @@ export const App: React.FC = () => {
         userAddress={userAddress}
         onOpenWalletModal={() => setWalletModalOpen(true)}
         onDisconnectWallet={handleDisconnectLace}
+        onOpenProofServerModal={() => setProofServerModalOpen(true)}
+        productionReady={productionReady}
         userNightBalance={userNightBalance}
         setUserNightBalance={setUserNightBalance}
         onAdvanceTime={handleAdvanceTime}
         onResetDemo={handleResetDemo}
         currentTimeStr={currentTimeStr}
         runtimeMode={runtimeMode}
+      />
+
+      <ProofServerSetupModal
+        isOpen={proofServerModalOpen}
+        onClose={() => setProofServerModalOpen(false)}
+        onConnectWallet={() => setWalletModalOpen(true)}
       />
 
       <WalletModal
@@ -849,19 +865,6 @@ export const App: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 sm:py-10">
-        {runtimeMode === 'demo' && (
-          <SandboxGuideBanner
-            walletConnected={walletConnected}
-            hasPool={pools.length > 0}
-            hasCommitment={Boolean(currentCommitment)}
-            hasLoan={loans.length > 0}
-            hasSettlementOrLiquidation={
-              repayments.length > 0 || loans.some((l) => l.status === 'REPAID' || l.status === 'LIQUIDATED')
-            }
-            onNavigate={(route) => handleNavigate(route)}
-            onOpenWalletModal={() => setWalletModalOpen(true)}
-          />
-        )}
         <ErrorBoundary>
           {activeTab === 'pitch' && <DualLedgerPitch onNavigate={handleNavigate} />}
 
