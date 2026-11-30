@@ -15,6 +15,9 @@ import { calculateProtocolMetrics } from '../services/portfolioAnalytics';
 import { validateCreatePoolInput } from '../services/poolValidation';
 import { createTxHistoryStore, type StoredTxRecord } from '../services/txHistoryStore';
 import { evaluateBorrowerReadiness } from '../services/borrowerReadiness';
+import { generateBlindingSaltHex } from '../services/saltGenerator';
+import { computeCollateralRatioBps, minimumRequiredCollateral } from '../services/collateralMath';
+import { computeDtiBps } from '../services/dtiCalculator';
 import { evaluateUnderwritingPreflight } from '../services/underwritingPreflight';
 import type {
   FinancialSnapshot,
@@ -52,12 +55,6 @@ interface ProductionCircuitPanelProps {
   }) => Promise<ZKProofTrace>;
   readonly onRepayLoan: (loanId: string, amount: bigint) => Promise<boolean>;
   readonly onLiquidate: (loanId: string) => Promise<void>;
-}
-
-function randomHex32(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function formatUnits(value: bigint): string {
@@ -102,7 +99,7 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
   const [busy, setBusy] = useState<string | null>(null);
   const [lastTx, setLastTx] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [snapshotSalt, setSnapshotSalt] = useState<string>(() => randomHex32());
+  const [snapshotSalt, setSnapshotSalt] = useState<string>(() => generateBlindingSaltHex());
   const [snapshotIncome, setSnapshotIncome] = useState('60000');
   const [snapshotDebt, setSnapshotDebt] = useState('10000');
   const [autoComputeRatios, setAutoComputeRatios] = useState(true);
@@ -137,19 +134,15 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
     }
   }, [loans, repayLoanId, liquidateLoanId]);
 
-  const computedDtiBps = useMemo(() => {
-    const inc = safeBigIntInput(snapshotIncome);
-    const debt = safeBigIntInput(snapshotDebt);
-    if (inc <= 0n) return 10000;
-    return Number((debt * 10000n) / inc);
-  }, [snapshotIncome, snapshotDebt]);
+  const computedDtiBps = useMemo(
+    () => computeDtiBps(safeBigIntInput(snapshotDebt), safeBigIntInput(snapshotIncome)),
+    [snapshotIncome, snapshotDebt]
+  );
 
-  const computedCrBps = useMemo(() => {
-    const req = safeBigIntInput(loanAmount);
-    const col = safeBigIntInput(loanCollateral);
-    if (req <= 0n) return 0;
-    return Number((col * 10000n) / req);
-  }, [loanAmount, loanCollateral]);
+  const computedCrBps = useMemo(
+    () => computeCollateralRatioBps(safeBigIntInput(loanCollateral), safeBigIntInput(loanAmount)),
+    [loanAmount, loanCollateral]
+  );
 
   const effectiveDti = autoComputeRatios ? computedDtiBps : Number(manualDti || '0');
   const effectiveCr = autoComputeRatios ? computedCrBps : Number(manualCollateral || '0');
@@ -470,7 +463,15 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="text-xs">Requested amount<input className={inputClass} value={loanAmount} onChange={(e) => setLoanAmount(e.target.value)} /></label>
-            <label className="text-xs">Collateral deposit<input className={inputClass} value={loanCollateral} onChange={(e) => setLoanCollateral(e.target.value)} /></label>
+            <label className="text-xs">
+              Collateral deposit
+              <input className={inputClass} value={loanCollateral} onChange={(e) => setLoanCollateral(e.target.value)} />
+              {selectedPool && (
+                <span className="text-[10px] font-mono text-[#707e8c]">
+                  Min: {minimumRequiredCollateral(safeBigIntInput(loanAmount), selectedPool.min_collateral_ratio_bps).toString()}
+                </span>
+              )}
+            </label>
           </div>
 
           {preflight && (
