@@ -35,6 +35,7 @@ import { serializeRowsToCsv, triggerCsvDownload } from '../services/csvExport';
 import { buildProtocolAuditMarkdown, triggerMarkdownDownload } from '../services/auditReportExport';
 import { calculateProtocolMetrics } from '../services/portfolioAnalytics';
 import { filterExplorerTransactions } from '../services/txExplorerFilter';
+import { dustSpecksToTdust } from '../services/rateConversion';
 import { RuntimeMode } from '../services/runtimeMode';
 import {
   explorerBlockUrl,
@@ -253,7 +254,7 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
             <div className="p-3 rounded-2xl bg-white/95 backdrop-blur-sm border border-[#e2e2dc] shadow-sm flex items-center gap-2">
               <span className="text-[#525f6c] font-sans font-medium">Lace tDUST Gas:</span>
               <span className="text-[#11161a] font-bold font-mono">
-                {laceSession.dustBalance !== undefined ? (Number(laceSession.dustBalance) / 1000000).toLocaleString() + ' tDUST' : 'Unavailable'}
+                {laceSession.dustBalance !== undefined ? dustSpecksToTdust(laceSession.dustBalance) : 'Unavailable'}
               </span>
             </div>
           )}
