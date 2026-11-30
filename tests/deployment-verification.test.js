@@ -176,3 +176,14 @@ test('Public GraphQL v4 verification confirms ContractDeploy without projectId',
   assert.equal(result.contractDeployedByTransaction, true);
   assert.equal(result.blockHeight, 327615);
 });
+
+test('verifyDeploymentClaim rejects missing address or deploy tx hash cleanly', async () => {
+  await assert.rejects(
+    verifyDeploymentClaim({ indexer: 'https://example.test/api/v1', contractAddress: '', deployTxHash: TX }),
+    /required/i
+  );
+  await assert.rejects(
+    verifyDeploymentClaim({ indexer: 'https://example.test/api/v1', contractAddress: CONTRACT, deployTxHash: '' }),
+    /required/i
+  );
+});
