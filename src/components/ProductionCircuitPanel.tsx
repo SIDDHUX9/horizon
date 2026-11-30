@@ -14,6 +14,7 @@ import { formatProviderError } from '../services/errorFormat';
 import { calculateProtocolMetrics } from '../services/portfolioAnalytics';
 import { validateCreatePoolInput } from '../services/poolValidation';
 import { createTxHistoryStore, type StoredTxRecord } from '../services/txHistoryStore';
+import { evaluateBorrowerReadiness } from '../services/borrowerReadiness';
 import { evaluateUnderwritingPreflight } from '../services/underwritingPreflight';
 import type {
   FinancialSnapshot,
@@ -185,6 +186,25 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
       return null;
     }
   }, [selectedPool, snapshotIncome, snapshotDebt, effectiveDti, effectiveCr, snapshotSalt, loanAmount, loanCollateral]);
+
+  const borrowerReadiness = useMemo(
+    () =>
+      evaluateBorrowerReadiness({
+        walletConnected: Boolean(userAddress),
+        deploymentVerified: Boolean(contractAddress),
+        hasPoolLiquidity: Boolean(
+          selectedPool && selectedPool.pool_liquidity >= safeBigIntInput(loanAmount)
+        ),
+        snapshotEligible: Boolean(preflight?.eligible),
+        collateralSufficient: Boolean(
+          selectedPool &&
+            safeBigIntInput(loanAmount) > 0n &&
+            safeBigIntInput(loanCollateral) * 10000n >=
+              safeBigIntInput(loanAmount) * BigInt(selectedPool.min_collateral_ratio_bps)
+        ),
+      }),
+    [userAddress, contractAddress, selectedPool, loanAmount, loanCollateral, preflight]
+  );
 
   const run = async (label: string, action: () => Promise<void>) => {
     setBusy(label);
@@ -478,6 +498,9 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
               </div>
               <div className="pt-1 border-t border-[#eaeae5] font-mono text-[10px] text-[#707e8c] break-all">
                 Compact persistentHash: {preflight.commitment}
+              </div>
+              <div className="pt-1 text-[10px] font-mono text-[#525f6c]">
+                Readiness: {borrowerReadiness.passedCount}/{borrowerReadiness.totalCount} checks ready
               </div>
             </div>
           )}
