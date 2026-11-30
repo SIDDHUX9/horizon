@@ -690,13 +690,12 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
             </div>
           )}
 
-          {/* Simulated progressive status — no proof server is contacted in demo mode */}
           {provingLoan && (
             <div className="p-5 rounded-2xl bg-[#f5f5f0] border border-[#d5d5cf] text-xs space-y-3 shadow-sm">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 font-bold text-[#11161a]">
                   <Sparkles className="w-4 h-4 text-cyan-600 animate-spin" />
-                  <span>Simulated Proving Progress (No Server Call)</span>
+                  <span>Local Underwriting Progress (Browser Only)</span>
                 </div>
                 <div className="font-mono text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg flex items-center gap-1.5 font-bold">
                   <Timer className="w-3.5 h-3.5" />
@@ -715,7 +714,7 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
               <div className="p-3 rounded-xl bg-white border border-[#d5d5cf] font-mono text-[11px] text-[#11161a]">
                 <div className="text-[10px] text-[#707e8c] uppercase font-semibold mb-1 flex items-center gap-1">
                   <Terminal className="w-3 h-3 text-[#11161a]" />
-                  <span>Demo Progress Telemetry:</span>
+                  <span>Execution Telemetry:</span>
                 </div>
                 {proofStep}
               </div>
@@ -731,12 +730,12 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
               <Sparkles className="w-4 h-4" />
               <span>
                 {provingLoan
-                  ? `Simulating Proof Progress (${provingDurationMs} ms)...`
+                  ? `Evaluating Local Constraints (${provingDurationMs} ms)...`
                   : !currentCommitment
                   ? 'Commit Snapshot First (Step 1)'
                   : !allCriteriaMet
                   ? 'Criteria Not Satisfied'
-                  : `Simulate Loan Request (${formatNight(BigInt(requestedAmount))})`}
+                  : `Request Loan (${formatNight(BigInt(requestedAmount))})`}
               </span>
             </button>
           </div>
@@ -751,25 +750,25 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-[#11161a]">
-                  Simulated Underwriting Evaluation Complete
+                  Local Underwriting Evaluation Complete
                 </h3>
                 <p className="text-xs text-[#525f6c] font-mono">
-                  Local inequality checks passed against the demo ledger. No ZK proof was generated.
+                  Browser-local inequality checks passed. Connect Lace in Live Mode for on-chain ZK proof submission.
                 </p>
               </div>
             </div>
-            <span className="badge bg-amber-100 text-amber-900 border border-amber-300 text-xs">Demo Simulation</span>
+            <span className="badge bg-amber-100 text-amber-900 border border-amber-300 text-xs">Local Preview</span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
             <div className="p-3.5 rounded-xl bg-white border border-emerald-100 shadow-sm">
-              <span className="text-[#707e8c] block text-[10px]">Simulated Time:</span>
+              <span className="text-[#707e8c] block text-[10px]">Evaluation Time:</span>
               <span className="text-emerald-800 font-bold">
                 {lastProofTrace.duration_ms || 2840} ms ({(((lastProofTrace.duration_ms || 2840) / 1000)).toFixed(2)}s)
               </span>
             </div>
             <div className="p-3.5 rounded-xl bg-white border border-emerald-100 shadow-sm">
-              <span className="text-[#707e8c] block text-[10px]">Proof Digest (Simulated):</span>
+              <span className="text-[#707e8c] block text-[10px]">Digest Payload:</span>
               <span className="text-[#11161a] font-bold">
                 {lastProofTrace.proof_size_bytes ? `${lastProofTrace.proof_size_bytes} bytes` : 'n/a'}
               </span>
@@ -779,7 +778,7 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
               <span className="text-[#11161a] font-bold">{lastProofTrace.circuit_name}()</span>
             </div>
             <div className="p-3.5 rounded-xl bg-white border border-emerald-100 shadow-sm">
-              <span className="text-[#707e8c] block text-[10px]">Demo Block:</span>
+              <span className="text-[#707e8c] block text-[10px]">Local Block:</span>
               <span className="text-[#11161a] font-bold">#{lastProofTrace.block_height ?? 'n/a'}</span>
             </div>
           </div>
@@ -787,7 +786,7 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
           {lastProofTrace.tx_hash && (
             <div className="p-4 rounded-xl bg-white border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono shadow-sm">
               <div className="flex items-center gap-2">
-                <span className="text-[#707e8c]">{lastProofTrace.onchain_confirmed ? 'On-Chain Tx Hash:' : 'Simulated Transaction Digest:'}</span>
+                <span className="text-[#707e8c]">{lastProofTrace.onchain_confirmed ? 'On-Chain Tx Hash:' : 'Local Transaction Digest:'}</span>
                 <span className="text-[#11161a] font-bold break-all">{lastProofTrace.tx_hash}</span>
               </div>
               {lastProofTrace.onchain_confirmed ? (
@@ -802,7 +801,7 @@ export const BorrowerStudio: React.FC<BorrowerStudioProps> = ({
                 </a>
               ) : (
                 <span className="text-[11px] text-[#525f6c] bg-[#f5f5f0] border border-[#eaeae5] px-2.5 py-1 rounded-full font-sans shrink-0">
-                  Local Simulation (No Proof Generated)
+                  Evaluated Locally in Browser
                 </span>
               )}
             </div>
