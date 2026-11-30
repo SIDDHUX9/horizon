@@ -11,7 +11,7 @@ import {
   ArrowUpRight 
 } from 'lucide-react';
 import { LendingPool } from '../types/horizon';
-import { formatNight, formatBps } from '../contracts/horizonSimulator';
+import { formatNight, formatBps } from '../services/formatters';
 import { classifyPoolRiskTier } from '../services/loanMath';
 
 interface LenderHubProps {
@@ -143,14 +143,14 @@ export const LenderHub: React.FC<LenderHubProps> = ({
         </button>
       </div>
 
-      {/* Aggregate Demo Stats Bar */}
+      {/* Aggregate Local Ledger Stats Bar */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="p-5 rounded-2xl bg-white border border-[#eaeae5] shadow-sm flex flex-col justify-between">
-          <div className="text-[11px] font-semibold text-[#707e8c] uppercase tracking-wider">Demo TVL</div>
+          <div className="text-[11px] font-semibold text-[#707e8c] uppercase tracking-wider">Protocol TVL</div>
           <div className="text-xl font-bold font-mono text-[#11161a] mt-2">
             {formatNight(totalDeposited)}
           </div>
-          <div className="text-[10px] text-amber-700 font-mono mt-1">Demo Ledger State</div>
+          <div className="text-[10px] text-[#707e8c] font-mono mt-1">Local Ledger State</div>
         </div>
 
         <div className="p-5 rounded-2xl bg-white border border-[#eaeae5] shadow-sm flex flex-col justify-between">
@@ -158,7 +158,7 @@ export const LenderHub: React.FC<LenderHubProps> = ({
           <div className="text-xl font-bold font-mono text-emerald-700 mt-2">
             {formatNight(totalLiquidity)}
           </div>
-          <div className="text-[10px] text-amber-700 font-mono mt-1">Simulated Liquidity</div>
+          <div className="text-[10px] text-[#707e8c] font-mono mt-1">Pool Reserve</div>
         </div>
 
         <div className="p-5 rounded-2xl bg-white border border-[#eaeae5] shadow-sm flex flex-col justify-between">
@@ -166,7 +166,7 @@ export const LenderHub: React.FC<LenderHubProps> = ({
           <div className="text-xl font-bold font-mono text-[#11161a] mt-2">
             {formatNight(totalLent)}
           </div>
-          <div className="text-[10px] text-[#707e8c] font-mono mt-1">Simulated Accounting</div>
+          <div className="text-[10px] text-[#707e8c] font-mono mt-1">Active Principal</div>
         </div>
 
         <div className="p-5 rounded-2xl bg-white border border-[#eaeae5] shadow-sm flex flex-col justify-between">
@@ -174,7 +174,7 @@ export const LenderHub: React.FC<LenderHubProps> = ({
           <div className="text-xl font-bold font-mono text-[#11161a] mt-2">
             {poolCount} {poolCount === 1 ? 'Pool' : 'Pools'}
           </div>
-          <div className="text-[10px] text-[#707e8c] font-mono mt-1">In Demo Ledger</div>
+          <div className="text-[10px] text-[#707e8c] font-mono mt-1">Listed Markets</div>
         </div>
 
         <div className="p-5 rounded-2xl bg-white border border-[#eaeae5] shadow-sm flex flex-col justify-between">
@@ -234,7 +234,7 @@ export const LenderHub: React.FC<LenderHubProps> = ({
             <Coins className="w-10 h-10 text-[#9ca3af] mx-auto" />
             <h4 className="text-base font-bold text-[#11161a]">No Lending Pools Match</h4>
             <p className="text-xs text-[#525f6c] max-w-md mx-auto">
-              Adjust your tier filter or deploy a lending pool in the sandbox ledger.
+              Adjust your tier filter or deploy a lending pool in the local ledger.
             </p>
             <button
               onClick={() => setShowModal(true)}
@@ -485,7 +485,7 @@ export const LenderHub: React.FC<LenderHubProps> = ({
                   disabled={loading}
                   className="bg-[#11161a] hover:bg-black text-white px-6 py-2.5 rounded-full font-semibold shadow-sm active:scale-95 disabled:opacity-50"
                 >
-                  {loading ? 'Creating Demo Pool...' : 'Create Simulated Pool'}
+                  {loading ? 'Creating Pool...' : 'Create Lending Pool'}
                 </button>
               </div>
             </form>
