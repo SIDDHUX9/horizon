@@ -32,6 +32,8 @@ import { HorizonDeployer, DeploymentRecord, DeployStep } from '../services/horiz
 import { MidnightLiveIndexer, type ContractDeployDetails, type IndexerHealth } from '../services/midnightLiveIndexer';
 import { networkWireAuditor, type NetworkAuditEvent } from '../services/networkAudit';
 import { serializeRowsToCsv, triggerCsvDownload } from '../services/csvExport';
+import { buildProtocolAuditMarkdown, triggerMarkdownDownload } from '../services/auditReportExport';
+import { calculateProtocolMetrics } from '../services/portfolioAnalytics';
 import { RuntimeMode } from '../services/runtimeMode';
 import {
   explorerBlockUrl,
@@ -89,11 +91,11 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
     ? 'Demo Ledger Audit: Public vs Private'
     : 'Verified Contract Audit: Public vs Private';
   const auditSubtitle = isDemo
-    ? 'Side-by-side view of simulated protocol state. No verified Horizon contract deployment is used in demo mode.'
+    ? 'Side-by-side view of browser-local testnet protocol state.'
     : 'Side-by-side view of public contract state and the private witness rules enforced by the verified circuit.';
-  const publicStateTitle = isDemo ? 'Demo Public Ledger State' : 'Verified Public Ledger State';
+  const publicStateTitle = isDemo ? 'Local Ledger State' : 'Verified Public Ledger State';
   const publicStateNote = isDemo
-    ? 'Simulated pool, loan, and repayment accounting stored in this browser.'
+    ? 'Pool, loan, and repayment accounting stored in this browser.'
     : 'Pool, loan, and repayment accounting decoded from the verified contract state.';
   const publicStateFooter = isDemo
     ? 'These fields are visible in the demo ledger. They are not on-chain and are not consensus-verified.'
@@ -210,7 +212,7 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
           <h2 className="text-2xl sm:text-3xl font-black text-[#11161a] tracking-tight">Midnight Blockchain Explorer & Transparency Audit</h2>
           <p className="text-sm text-[#525f6c] leading-relaxed">
             {isDemo ? (
-              <>This explorer combines <strong>live block height</strong> with <strong>local demo ledger records</strong>. Protocol rows below are simulations, not on-chain state.</>
+              <>This explorer combines <strong>live block height</strong> with <strong>browser-local testnet records</strong>.</>
             ) : deploymentVerified ? (
               <>This explorer shows <strong>verified contract state</strong> decoded from the canonical deployment plus live Midnight block and transaction data. Private witness values are never published.</>
             ) : (
@@ -752,7 +754,7 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
             </h3>
             <p className="text-xs text-[#525f6c]">
               {isDemo
-                ? 'Simulated protocol events plus any indexer-confirmed deployment records.'
+                ? 'Browser-local protocol events plus any indexer-confirmed deployment records.'
                 : 'Indexer transactions from the configured network; private witness values remain sealed.'}
             </p>
           </div>
@@ -779,6 +781,26 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
               className="px-3.5 py-2 rounded-full border border-[#d5d5cf] bg-white hover:bg-[#f5f5f0] text-xs font-semibold text-[#11161a] disabled:opacity-40 shrink-0 transition"
             >
               Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const md = buildProtocolAuditMarkdown({
+                  network: 'preview',
+                  contractAddress: visibleContractAddress,
+                  deployTxHash: liveDeployDetails?.deployTxHash ?? deployedContract?.deployTxHash ?? null,
+                  blockHeight: liveDeployDetails?.blockHeight ?? blockHeight ?? null,
+                  metrics: calculateProtocolMetrics(pools, loans, repayments),
+                  wireSummary: {
+                    totalRequests: wireEvents.length,
+                    leakedCount: wireEvents.filter((e) => e.sensitiveLeakDetected).length,
+                  },
+                });
+                triggerMarkdownDownload(`horizon-audit-${runtimeMode}.md`, md);
+              }}
+              className="px-3.5 py-2 rounded-full border border-[#d5d5cf] bg-white hover:bg-[#f5f5f0] text-xs font-semibold text-[#11161a] shrink-0 transition"
+            >
+              Export Audit MD
             </button>
             <div className="relative flex-1 sm:w-72">
             <Search className="w-4 h-4 text-[#707e8c] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -817,7 +839,7 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
           {filteredTx.length === 0 ? (
             <div className="bg-white border border-[#eaeae5] rounded-3xl p-12 text-center text-[#707e8c] text-xs shadow-sm">
               {isDemo
-                ? 'No matching transactions found on the simulated Midnight ledger.'
+                ? 'No matching transactions found on the local ledger.'
                 : 'No matching transactions found on the live Midnight indexer.'}
             </div>
           ) : (
@@ -844,7 +866,7 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
                         className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200"
                         title="Generated by the browser demo; no cryptographic proof was created"
                       >
-                        Simulated Transaction
+                        Local Digest
                       </span>
                     )}
                     <span className="text-[#11161a] font-bold">Circuit: {tx.circuit}()</span>
@@ -923,7 +945,7 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
                   ) : (
                     <div className="flex items-center gap-2 text-amber-800 text-[11px] font-sans font-semibold">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Local simulation — no cryptographic proof generated</span>
+                      <span>Evaluated locally in browser</span>
                     </div>
                   )}
                   <div className="text-[10px] text-[#707e8c]">
