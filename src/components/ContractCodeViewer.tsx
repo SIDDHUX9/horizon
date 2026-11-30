@@ -10,6 +10,7 @@ import {
 import compactSource from '../contracts/horizon.compact?raw';
 import dtsSource from '../contracts/compiled/contract/index.d.ts?raw';
 import manifestRaw from '../contracts/compiled/compiler/contract-manifest.json?raw';
+import { estimateCircuitProofProfile, parseZkirMetrics } from '../services/circuitGasEstimate';
 import createLendingPoolZkir from '../contracts/compiled/zkir/createLendingPool.zkir?raw';
 import submitFinancialSnapshotZkir from '../contracts/compiled/zkir/submitFinancialSnapshot.zkir?raw';
 import requestLoanZkir from '../contracts/compiled/zkir/requestLoan.zkir?raw';
@@ -50,11 +51,15 @@ export const ContractCodeViewer: React.FC = () => {
       const instructions = Array.isArray(parsed.instructions) ? parsed.instructions : [];
       const asserts = instructions.filter((i: any) => i?.op === 'assert').length;
       const privateInputs = instructions.filter((i: any) => i?.op === 'private_input').length;
+      const metrics = parseZkirMetrics(parsed);
+      const profile = estimateCircuitProofProfile(selectedCircuit, metrics.instructionCount);
       return {
         instructionCount: instructions.length,
         assertCount: asserts,
         privateInputCount: privateInputs,
         communicationsCommitment: Boolean(parsed.do_communications_commitment),
+        complexityTier: metrics.complexityTier,
+        estimatedProofSeconds: profile.estimatedProofSeconds,
       };
     } catch {
       return null;
@@ -194,6 +199,7 @@ export const ContractCodeViewer: React.FC = () => {
                 <span>Instructions: <strong className="text-[#11161a]">{zkirStats.instructionCount}</strong></span>
                 <span>Assertions: <strong className="text-emerald-700">{zkirStats.assertCount}</strong></span>
                 <span>Private Inputs: <strong className="text-purple-700">{zkirStats.privateInputCount}</strong></span>
+                <span>Tier: <strong className="text-[#11161a]">{zkirStats.complexityTier}</strong> (~{zkirStats.estimatedProofSeconds}s)</span>
               </div>
             )}
           </div>
