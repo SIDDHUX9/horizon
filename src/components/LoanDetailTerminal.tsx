@@ -21,6 +21,7 @@ import {
   calculateRepaymentProgressPct,
   calculateTotalDue,
 } from '../services/loanMath';
+import { buildRepaymentSchedule } from '../services/loanAmortization';
 
 interface LoanDetailTerminalProps {
   loans: Loan[];
@@ -223,6 +224,12 @@ export const LoanDetailTerminal: React.FC<LoanDetailTerminalProps> = ({
               const isExpanded = expandedHistoryId === loan.loan_id;
               const isExpired = currentTime > loan.due_date && loan.status === LoanStatus.ACTIVE;
               const dueDateObj = new Date(Number(loan.due_date) * 1000);
+              const trancheSchedule = buildRepaymentSchedule({
+                principal: loan.loan_amount,
+                interestRateBps: loan.interest_rate_bps,
+                alreadyRepaid: loan.total_repaid,
+                installments: 3,
+              });
 
               let statusBadge = (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -258,6 +265,11 @@ export const LoanDetailTerminal: React.FC<LoanDetailTerminalProps> = ({
                       <span className="text-xs font-mono text-[#11161a] font-bold">
                         Loan ID: {loan.loan_id.slice(0, 16)}...
                       </span>
+                      {loan.status === LoanStatus.ACTIVE && (
+                        <span className="text-[10px] font-mono text-[#707e8c] bg-[#f8f8f6] border border-[#eaeae5] px-2 py-0.5 rounded-full">
+                          3x tranche: {formatNight(trancheSchedule[0].amount)}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-3 text-xs font-mono text-[#707e8c]">
