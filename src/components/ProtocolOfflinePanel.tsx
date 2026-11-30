@@ -3,6 +3,7 @@ import { CheckCircle2, ExternalLink, Rocket, ShieldCheck, ShieldAlert, Wallet } 
 import { getDeploymentRecord, isDeploymentVerified } from '../services/deploymentGate';
 import { explorerContractUrl, explorerTransactionUrl } from '../services/explorerUrls';
 import { formatProviderError } from '../services/errorFormat';
+import { evaluatePrivateStatePassword } from '../services/passwordPolicy';
 import { checkLocalProofServer, type ProofServerHealth } from '../services/proofServerHealth';
 import type { HorizonDeployResult } from '../services/midnightProtocolClient';
 
@@ -225,7 +226,11 @@ export const ProtocolOfflinePanel: React.FC<ProtocolOfflinePanelProps> = ({
                     </button>
                   </div>
                   <p className="text-[11px] text-[#707e8c]">
-                    Midnight.js requires ≥ 16 chars with 3+ character types (uppercase, lowercase, digits, symbols) and no 4+ repeated/sequential characters.
+                    {deployPassword.length === 0
+                      ? 'Midnight.js requires >= 16 chars with 3+ character types and no 4+ repeated/sequential runs.'
+                      : evaluatePrivateStatePassword(deployPassword).valid
+                      ? 'Password satisfies Midnight.js LevelDB policy.'
+                      : `Password check: ${evaluatePrivateStatePassword(deployPassword).errors[0]}`}
                   </p>
                 </form>
               )}
