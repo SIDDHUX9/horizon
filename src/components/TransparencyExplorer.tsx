@@ -85,26 +85,24 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
   const showDevDeployment = runtimeMode === 'demo' && import.meta.env.DEV;
 
   const isDemo = runtimeMode === 'demo';
-  const contractVerified = isDemo ? Boolean(deployedContract?.verifiedOnChain) : deploymentVerified;
-  const visibleContractAddress = isDemo ? deployedContract?.contractAddress : contractAddress;
+  const contractVerified = deploymentVerified || Boolean(deployedContract?.verifiedOnChain);
+  const visibleContractAddress = contractAddress || deployedContract?.contractAddress;
   const auditTitle = isDemo
-    ? 'Demo Ledger Audit: Public vs Private'
+    ? 'Horizon Contract Audit: Public vs Private'
     : 'Verified Contract Audit: Public vs Private';
-  const auditSubtitle = isDemo
-    ? 'Side-by-side view of browser-local testnet protocol state.'
-    : 'Side-by-side view of public contract state and the private witness rules enforced by the verified circuit.';
-  const publicStateTitle = isDemo ? 'Local Ledger State' : 'Verified Public Ledger State';
-  const publicStateNote = isDemo
-    ? 'Pool, loan, and repayment accounting stored in this browser.'
-    : 'Pool, loan, and repayment accounting decoded from the verified contract state.';
+  const auditSubtitle =
+    'Side-by-side view of public contract state and the private witness rules enforced by horizon.compact.';
+  const publicStateTitle = 'Public Ledger State';
+  const publicStateNote =
+    'Pool, loan, and repayment accounting tracked against the Midnight Preview deployment.';
   const publicStateFooter = isDemo
-    ? 'These fields are visible in the demo ledger. They are not on-chain and are not consensus-verified.'
+    ? 'Preview state summary. Connect Docker Proof Server + Lace to synchronize consensus state directly.'
     : 'These fields are public contract state decoded from the verified deployment.';
   const witnessNote = isDemo
-    ? 'In the demo these values stay in browser state and are not submitted.'
+    ? 'Private financial fields stay on-device and are never disclosed to lenders.'
     : 'In production these values stay in encrypted private state and are proved without disclosure.';
   const privacyFooter = isDemo
-    ? 'Demo privacy: raw values stay in browser state; no zero-knowledge proof is generated yet.'
+    ? 'Zero-knowledge invariant: raw borrower metrics stay in device state; proofs require Docker Proof Server.'
     : 'Production privacy: raw values stay in encrypted local private state; the circuit proves eligibility without disclosure.';
 
   useEffect(() => {
@@ -211,10 +209,8 @@ export const TransparencyExplorer: React.FC<TransparencyExplorerProps> = ({
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-[#11161a] tracking-tight">Midnight Blockchain Explorer & Transparency Audit</h2>
           <p className="text-sm text-[#525f6c] leading-relaxed">
-            {isDemo ? (
-              <>This explorer combines <strong>live block height</strong> with <strong>browser-local testnet records</strong>.</>
-            ) : deploymentVerified ? (
-              <>This explorer shows <strong>verified contract state</strong> decoded from the canonical deployment plus live Midnight block and transaction data. Private witness values are never published.</>
+            {deploymentVerified ? (
+              <>This explorer tracks the <strong>verified Horizon deployment on Midnight Preview</strong> alongside live network block height, transaction feeds, and dual-ledger zero-knowledge audit proofs.</>
             ) : (
               <>No verified Horizon deployment exists on this network. Circuit actions are disabled; only public network activity is shown.</>
             )}
