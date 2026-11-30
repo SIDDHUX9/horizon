@@ -22,6 +22,7 @@ import {
 } from '../services/creditScoringCore';
 import type { RuntimeMode } from '../services/runtimeMode';
 import { SNAPSHOT_SCHEMA_VERSION } from '../services/privateStateExport';
+import { validateAttestationEnvelopeShape } from '../services/creditAttestationSchema';
 
 interface CreditProfileViewProps {
   loans: Loan[];
@@ -88,6 +89,12 @@ export const CreditProfileView: React.FC<CreditProfileViewProps> = ({
     setAttError(null);
     try {
       const parsed = JSON.parse(envelopeJson) as AttestationEnvelope;
+      const shape = validateAttestationEnvelopeShape(parsed);
+      if (!shape.valid) {
+        setVerification(null);
+        setAttError(shape.errors.join(' '));
+        return;
+      }
       const res = await verifyAttestationEnvelope(parsed);
       setVerification(res);
     } catch (err: any) {
