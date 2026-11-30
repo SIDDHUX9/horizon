@@ -9,10 +9,11 @@ import {
   ShieldAlert,
   XCircle,
 } from 'lucide-react';
-import { explorerContractUrl } from '../services/explorerUrls';
+import { explorerContractUrl, explorerTransactionUrl } from '../services/explorerUrls';
 import { formatProviderError } from '../services/errorFormat';
 import { calculateProtocolMetrics } from '../services/portfolioAnalytics';
 import { validateCreatePoolInput } from '../services/poolValidation';
+import { createTxHistoryStore, type StoredTxRecord } from '../services/txHistoryStore';
 import { evaluateUnderwritingPreflight } from '../services/underwritingPreflight';
 import type {
   FinancialSnapshot,
@@ -93,6 +94,10 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
   onRepayLoan,
   onLiquidate,
 }) => {
+  const txStore = useMemo(() => createTxHistoryStore(), []);
+  const [recentTxs, setRecentTxs] = useState<StoredTxRecord[]>(() =>
+    txStore.list(contractAddress)
+  );
   const [busy, setBusy] = useState<string | null>(null);
   const [lastTx, setLastTx] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -277,6 +282,30 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
             Last submitted transaction: {lastTx}. Confirm settlement on the indexer before treating it as final.
           </div>
         )}
+        {recentTxs.length > 0 && (
+          <div className="p-3.5 rounded-2xl bg-[#f8f8f6] border border-[#eaeae5] space-y-1.5 text-xs">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#525f6c]">
+              Session Submitted Transactions ({recentTxs.length})
+            </div>
+            <div className="space-y-1">
+              {recentTxs.slice(0, 4).map((entry) => (
+                <div key={entry.txId} className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                  <span className="truncate text-[#11161a]">
+                    {entry.circuit}() — {entry.txId.slice(0, 14)}…
+                  </span>
+                  <a
+                    href={explorerTransactionUrl(entry.txId)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-emerald-800 underline shrink-0"
+                  >
+                    Explorer
+                  </a>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -326,6 +355,14 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
               const txId = await onSnapshotSubmitted(userAddress, snapshot);
               setSnapshotSalt(snapshot.salt);
               setLastTx(txId);
+              setRecentTxs(
+                txStore.add({
+                  txId,
+                  circuit: 'submitFinancialSnapshot',
+                  contractAddress,
+                  blockHeight,
+                })
+              );
             });
           }}
         >
@@ -385,6 +422,16 @@ export const ProductionCircuitPanel: React.FC<ProductionCircuitPanelProps> = ({
                 snapshot_witness: currentSnapshot(),
               });
               setLastTx(trace.tx_hash || null);
+              if (trace.tx_hash) {
+                setRecentTxs(
+                  txStore.add({
+                    txId: trace.tx_hash,
+                    circuit: 'requestLoan',
+                    contractAddress,
+                    blockHeight,
+                  })
+                );
+              }
             });
           }}
         >
