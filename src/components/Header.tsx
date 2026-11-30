@@ -4,6 +4,7 @@ import {
   Wallet, 
   Clock, 
   Coins, 
+  Cpu,
   ExternalLink,
   Layers,
   FileCode2,
@@ -24,6 +25,8 @@ interface HeaderProps {
   userAddress: string | null;
   onOpenWalletModal: () => void;
   onDisconnectWallet: () => void;
+  onOpenProofServerModal?: () => void;
+  productionReady?: boolean;
   userNightBalance: bigint;
   setUserNightBalance?: React.Dispatch<React.SetStateAction<bigint>>;
   onAdvanceTime: (days: number) => void;
@@ -40,6 +43,8 @@ export const Header: React.FC<HeaderProps> = ({
   userAddress,
   onOpenWalletModal,
   onDisconnectWallet,
+  onOpenProofServerModal,
+  productionReady = false,
   userNightBalance,
   onAdvanceTime,
   onResetDemo,
@@ -81,27 +86,36 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* Right Status */}
-          <div className="hidden sm:flex items-center gap-2 text-[11px] font-medium text-[#707e8c] shrink-0">
-            <span>Preview Network</span>
-            <span className="text-[#d5d5cf]">•</span>
+          {/* Right Status & Docker Prover Unlock */}
+          <div className="flex items-center gap-2.5 text-[11px] font-medium text-[#707e8c] shrink-0">
             {(() => {
               const verified = isDeploymentVerified();
               const record = getDeploymentRecord();
-              if (runtimeMode === 'demo') {
-                return <span className="font-semibold font-mono text-amber-700">Local Preview (?demo=1)</span>;
-              }
-              if (verified) {
+              if (productionReady) {
                 return (
                   <span className="font-semibold font-mono text-emerald-700">
-                    {walletConnected
-                      ? `Live on Preview • Connected`
-                      : `Live Contract • Block #${record.blockHeight ?? '327615'}`}
+                    On-Chain ZK Live • Block #{record.blockHeight ?? blockHeight}
                   </span>
                 );
               }
-              return <span className="font-semibold font-mono text-rose-700">Awaiting Contract Deploy</span>;
+              return (
+                <span className="hidden sm:inline font-semibold font-mono text-emerald-700">
+                  {verified
+                    ? `Midnight Preview • Block #${record.blockHeight ?? blockHeight}`
+                    : 'Midnight Preview Network'}
+                </span>
+              );
             })()}
+            {!productionReady && onOpenProofServerModal && (
+              <button
+                type="button"
+                onClick={onOpenProofServerModal}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3 py-1 text-[11px] font-semibold text-emerald-900 transition shadow-2xs cursor-pointer"
+              >
+                <Cpu className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Unlock full potential by setting up Docker Proof Server</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
