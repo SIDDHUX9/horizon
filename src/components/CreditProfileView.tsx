@@ -21,6 +21,7 @@ import {
   type AttestationVerificationResult,
 } from '../services/creditScoringCore';
 import type { RuntimeMode } from '../services/runtimeMode';
+import { SNAPSHOT_SCHEMA_VERSION } from '../services/privateStateExport';
 
 interface CreditProfileViewProps {
   loans: Loan[];
@@ -419,7 +420,7 @@ export const CreditProfileView: React.FC<CreditProfileViewProps> = ({
 
           <textarea
             rows={9}
-            placeholder="Encrypted AES-256-GCM backup bundle JSON..."
+            placeholder={`Encrypted AES-256-GCM backup bundle JSON (${SNAPSHOT_SCHEMA_VERSION})...`}
             className="w-full rounded-2xl border border-[#eaeae5] bg-[#f8f8f6] p-3 font-mono text-[11px] text-[#11161a]"
             value={backupBundle}
             onChange={(e) => setBackupBundle(e.target.value)}
