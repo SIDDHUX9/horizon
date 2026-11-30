@@ -1,6 +1,9 @@
+import { getNetworkPreset } from './networkPresets';
+
 /** Explorer links are public URLs; no API keys or secrets belong here. */
 const EXPLORER_BASE_URL = (
-  import.meta.env.VITE_EXPLORER_URL || 'https://preview.midnightexplorer.com'
+  import.meta.env.VITE_EXPLORER_URL ||
+  getNetworkPreset(import.meta.env.VITE_MIDNIGHT_NETWORK || 'preview').explorerBaseUrl
 ).replace(/\/$/, '');
 
 export function explorerTransactionUrl(hash: string): string {
