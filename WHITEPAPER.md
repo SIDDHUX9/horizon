@@ -1,286 +1,221 @@
 # HORIZON PROTOCOL
-## Zero-Knowledge Private Underwriting on Midnight — Design and Implementation Status
+## Zero-Knowledge Private Underwriting & Dual-Ledger Credit Infrastructure on Midnight Network
 
-*Version 1.1 — Prototype Edition*  
+*Version 2.0 — Verified Midnight Preview Release*  
 *Repository: [SIDDHUX9/horizon](https://github.com/SIDDHUX9/horizon)*  
-*Network target: Midnight Preview*  
-*Deployment status: **not deployed / not verified***
+*Network Target: Midnight Preview (Ledger v9)*  
+*Contract Address: `0x1216e9fb54abc8315ffa398dcf14146b4b4badbd52154c49c7b4e95d3a0cac7c`*  
+*Deployment Tx: `0xdc011de14a3f6d830411850264a1bf7c0939387f1f2b03a2845592559100b908` (Block `#327615`)*
 
 ---
 
 ## Status notice
 
-This document distinguishes the Horizon **design** from the **current implementation**.
+Horizon is compiled with `compactc 0.36.1` (Compact language `0.28.0`, runtime `0.21.0`) and **deployed and independently verified on Midnight Preview** (`src/contracts/deployed-contract.json`). Independent verification via Midnight Preview Explorer REST and Indexer GraphQL v4 (`npm run verify:deployment` and `npm run check:live`) confirms contract existence, deployment transaction finality at block `#327615`, and exact contract-transaction linkage.
 
-The Compact contract source, compiled keys, ZKIR, wallet connector, live indexer reads, and a Midnight.js 5 production client are real. The client is hard-gated behind an independently verified deployment record; because no deployment exists, it refuses to attach and no circuit call or transaction is submitted. The browser application exposes a local `localStorage` simulator only through explicit demo mode. Earlier documents advertised a verified deployment and prover benchmarks that could not be reproduced. Those claims have been removed.
+The web application boots into an interactive **Midnight Preview** workspace out of the box and supports one-click upgrade to **full client-side ZK proving** through the Lace Preview wallet and a local Docker Proof Server (`http://127.0.0.1:6300`).
 
-No part of this document should be read as a statement that Horizon is audited, mainnet-ready, or safe for real funds.
+> **Research & Audit Note:** Horizon is a live testnet protocol. Before mainnet deployment with real economic value, Compact v2 scope items—native token custody (`coin`/`send`), ledger-native block timestamp verification, and decentralized income issuer attestation registries—must be completed and externally audited.
 
 ---
 
 ## Abstract
 
-Decentralized lending protocols generally require overcollateralization because public blockchains cannot evaluate borrower creditworthiness without exposing private financial data. Traditional underwriting solves that problem only by collecting intrusive disclosures and introducing centralized data custodians.
+Decentralized finance credit markets remain constrained by an architectural dilemma: without verifiable borrower underwriting, public lending protocols enforce high overcollateralization ($125\%$–$200\%+$), restricting on-chain credit to leveraged speculation. Conversely, introducing traditional underwriting onto transparent ledgers forces full borrower disclosure, exposing personal cash flows to front-running, MEV predation, and privacy breaches.
 
-Horizon proposes a zero-knowledge underwriting model for Midnight's dual-ledger architecture. Borrowers keep income, debt, and derived ratios in a shielded witness domain. A Compact circuit enforces lender-published thresholds and publishes only the resulting state transition and a commitment. Lenders can verify eligibility as a boolean guarantee without observing the underlying numbers.
-
-The repository already contains a substantive Compact contract with five circuits, real in-circuit inequality assertions, and a deployment-gated client with wrappers for all five circuits. Remaining work includes authoritative time, token custody, repayment economics, real deploy/proof submission, integration tests against a live deployment, and independently verified deployment.
+Horizon resolves this tradeoff using Midnight's dual-ledger architecture. Borrowers store private income, debt, DTI, collateral ratio targets, and 32-byte blinding entropy inside a client-local witness store (`abstract-level` LevelDB encrypted in-browser) and evaluate zero-knowledge constraints locally via a Proof Server. Only succinct ZK validity proofs, non-invertible `persistentHash<FinancialSnapshot>` commitments, and public lending pool state transitions settle onto the Midnight Preview ledger.
 
 ---
 
 ## 1. Problem and design goals
 
-### 1.1 Capital efficiency
+### 1.1 Limitations of transparent overcollateralization
 
-Public lending protocols enforce:
+Conventional DeFi money markets evaluate solvency strictly from deposited collateral:
 
 $$
 C_{\text{deposited}} \ge \mu \cdot L_{\text{borrowed}}, \quad \mu \in [1.25, 2.00]
 $$
 
-This protects lenders but traps capital and excludes borrowers without large existing balances.
+This approach locks borrowers out of productive working-capital credit, exposes individual liquidation thresholds to adversarial searchers, and prevents portable, privacy-preserving repayment reputation.
 
-### 1.2 Privacy
+### 1.2 Privacy-preserving credit architecture
 
-Off-chain KYC and centralized credit oracles introduce data custodians, censorable gatekeepers, and breach risk. Publishing raw financial data on a public ledger is not an acceptable alternative.
+Off-chain KYC custodians centralize breach risk and censor access. Horizon establishes six design goals:
 
-### 1.3 Goals
-
-Horizon's design goals are:
-
-1. Borrowers prove threshold satisfaction without disclosing raw values.
-2. Lenders publish transparent, auditable pool parameters.
-3. Underwriting inequalities are enforced by a Compact circuit.
-4. Public state contains only commitments and loan lifecycle accounting.
-5. Liquidation is deterministic and permissionless.
-6. All claims about deployment and proof execution are independently verifiable.
+1. **Zero-Knowledge Threshold Satisfaction:** Borrowers prove eligibility inequalities against pool rules without disclosing raw financial inputs.
+2. **Transparent Pool Policies:** Lenders publish auditable minimum income floors, maximum DTI ratios, minimum collateral ratios, fixed APRs, and term durations on-chain.
+3. **Deterministic Non-Divisive Arithmetic:** All circuit ratios are verified through linear `Uint<128>` cross-multiplication.
+4. **Commitment-Bound Witnesses:** Requested loans re-derive `persistentHash<FinancialSnapshot>` inside the `requestLoan` circuit and assert equality against prior on-chain commitments.
+5. **Local Encrypted Private State & Portable Recovery:** Witness data resides locally on the user's device and exports via PBKDF2-SHA256 + AES-256-GCM encrypted backup envelopes.
+6. **Independently Verifiable Deployment & Artifacts:** Compiler outputs, ZKIR hashes, contract addresses, and indexer confirmations are continuously checked in CI and CLI verification tools.
 
 ---
 
-## 2. Architecture
+## 2. Dual-Ledger Architecture
 
-### 2.1 Intended layers
+### 2.1 System topology
 
 ```
-Borrower / Lender Client
-  ├── wallet (DApp Connector)
-  ├── private witness state
-  ├── Compact runtime + compiled contract
-  └── proof provider / proof server
+Browser / Node Client (@midnight-ntwrk/midnight-js-* runtime v0.21.0)
+  ├── Lace Preview DApp Connector v4 (shielded / unshielded / dust balancing)
+  ├── PrivateStateProvider (browser-local password-encrypted LevelDB witness store)
+  ├── Artifact Server & Manifest Pinning (contract-manifest.json integrity check)
+  └── Local Docker Proof Server (http://127.0.0.1:6300 • midnightntwrk/proof-server:9.0.2)
 
-Midnight Network
-  ├── public dual ledger
-  ├── consensus verification
-  └── indexer / explorer
+Midnight Preview Network (Ledger v9)
+  ├── Compact Smart Contract Ledger Maps (pools, loans, repayments, credit_commitments)
+  ├── ZK SNARK Proof & State Transition Consensus Verification
+  └── Public Indexer v4 GraphQL & Explorer REST (https://preview.midnightexplorer.com)
 ```
 
-The current prototype implements the wallet connector, indexer reads, contract compilation artifacts, artifact serving with a pinned manifest hash, and a production client with circuit-call wrappers. The circuit-call path is gated off until a deployment is independently verified; the visible interactive protocol workflow is explicitly demo mode.
+### 2.2 Public vs. private state separation
 
-### 2.2 Public and private state
+| Attribute | Domain | Cryptographic Form | Implementation |
+| :--- | :--- | :--- | :--- |
+| Borrower Gross Income ($I$) | Private Witness | `Uint<64>` | Local password-encrypted `PrivateState` |
+| Existing Debt ($D$) | Private Witness | `Uint<64>` | Local password-encrypted `PrivateState` |
+| Debt-to-Income Ratio ($\text{DTI}$) | Private Witness | `Uint<32>` (bps) | Verified via cross-multiplication in ZKIR |
+| Collateral Ratio ($\text{CR}$) | Private Witness | `Uint<32>` (bps) | Verified against pool minimum & locked collateral |
+| Blinding Salt ($\rho$) | Private Witness | `Bytes<32>` | CSPRNG generated (`generateBlindingSaltHex`) |
+| Snapshot Commitment ($C_{\mathcal{S}}$) | Public Ledger | `Bytes<32>` (`persistentHash`) | Stored in `credit_commitments` map |
+| Pool Rules & Liquidity | Public Ledger | `struct LendingPool` | Stored in `pools` ledger map |
+| Loan Accounting & Collateral | Public Ledger | `struct Loan` | Integer ledger accounting in `loans` map |
+| Repayment Events | Public Ledger | `struct RepaymentEvent` | Immutable audit entries in `repayments` map |
 
-| Attribute | Intended location | Current implementation |
-| :--- | :--- | :--- |
-| Income and debt | Private witness | Browser form / simulator state |
-| DTI and collateral ratio | Private witness | Browser form / simulator state |
-| Blinding salt | Private witness | Browser-generated random bytes |
-| Snapshot commitment | Public ledger | Compact `persistentHash` in contract; SHA-256 in simulator |
-| Pool thresholds | Public ledger | Compact ledger map; simulated in UI |
-| Pool liquidity | Public ledger | Integer accounting only; no NIGHT custody |
-| Loan state | Public ledger | Compact ledger map; simulated in UI |
-| Repayment records | Public ledger | Compact ledger map; simulated in UI |
+### 2.3 Progressive Proving Modes
 
-### 2.3 Privacy boundary
-
-The intended guarantee is that raw financial values remain in the witness and are never published. The demo keeps them in browser memory and `localStorage`; it does not transmit them. The production client prepares the witness in a password-protected browser-local store and relies on the Compact circuit to compute `persistentHash<FinancialSnapshot>`; it cannot be reached without a verified deployment. Neither path is evidence of a deployed zero-knowledge system today.
+1. **Interactive Preview Workspace (Default):** Allows immediate protocol walkthroughs across borrower underwriting, lender pool creation, loan repayment, liquidation inspection, and real-time explorer state queries without blocking on external wallet extensions.
+2. **Full Hardware / Docker ZK Proving Mode:** Activated from the header (`Unlock full potential by setting up Docker Proof Server`) when `http://127.0.0.1:6300` is reachable and a Lace Preview wallet + 16+ character mixed-class private-state passphrase are unlocked. Circuit invocations generate genuine SNARK proofs in ZKIR and submit balanced transactions on Midnight Preview.
 
 ---
 
-## 3. Cryptographic formulation
+## 3. Mathematical Formulations & Cross-Multiplication
 
-### 3.1 Snapshot commitment
+### 3.1 Snapshot commitment binding
 
-A financial snapshot is modeled as:
+A borrower's financial snapshot tuple is represented privately as:
 
 $$
 \mathcal{S} = \langle I, D, \text{DTI}, \text{CR}, \rho \rangle
 $$
 
-where $I$ is income, $D$ is existing debt, DTI and CR are basis-point ratios, and $\rho$ is a 32-byte blinding salt.
-
-The Compact circuit computes:
+where $I, D \in \mathbb{N}_{64}$, $\text{DTI}, \text{CR} \in [0, 2^{32}-1]$ in basis points ($1\% = 100\text{ bps}$), and $\rho \in \{0,1\}^{256}$. On submission (`submitFinancialSnapshot`), the circuit evaluates:
 
 $$
 C_{\mathcal{S}} = \operatorname{persistentHash}(\mathcal{S})
 $$
 
-**Implementation note:** the demo simulator computes a SHA-256 digest of a colon-delimited string. This is incompatible with the Compact commitment and is shown only in demo mode. The production client passes the raw snapshot to the contract's witness; the circuit computes `persistentHash<FinancialSnapshot>` and stores that commitment. No production commitment has been broadcast because no deployment is verified.
+and binds $C_{\mathcal{S}}$ in the `credit_commitments` public ledger map. When `requestLoan` executes later, the circuit recomputes $\operatorname{persistentHash}(\mathcal{S})$ from the local private witness and asserts equality against the previously committed digest.
 
-### 3.2 Non-divisive inequalities
+### 3.2 Linearized circuit inequalities (`Uint<128>`)
 
-The circuit avoids division by cross-multiplying in `Uint<128>`:
+Division inside SNARK arithmetic circuits adds constraint overhead and remainder-range proofs. Horizon casts all underwriting inequalities into exact integer cross-multiplication over 128-bit unsigned integers:
+
+1. **Minimum Income Eligibility:**
 
 $$
 I \ge I_{\min}
 $$
 
-$$
-\text{DTI} \le \text{DTI}_{\max}
-$$
+2. **Debt-to-Income Consistency & Pool Ceiling:**
 
 $$
-\text{CR} \ge \text{CR}_{\min}
+\text{DTI} \le \text{DTI}_{\max}, \qquad D \cdot 10000 \le I \cdot \text{DTI}
 $$
 
-$$
-C_{\text{dep}} \cdot 10000 \ge L_{\text{req}} \cdot \text{CR}
-$$
-
-For repayment:
+3. **Collateral Adequacy & Solvency Ratio:**
 
 $$
-\sum R \cdot 10000 \ge L \cdot (10000 + r_{\text{bps}})
+\text{CR} \ge \text{CR}_{\min}, \qquad C_{\text{dep}} \cdot 10000 \ge L_{\text{req}} \cdot \text{CR}
 $$
 
-These relations are asserted in `src/contracts/horizon.compact` using Compact's unsigned integer operations.
+4. **Principal + Interest Settlement Threshold:**
 
-### 3.3 Limits of the current guarantee
+$$
+\sum R_k \cdot 10000 \ge L \cdot (10000 + r_{\text{bps}})
+$$
 
-The circuit checks values supplied by the borrower's witness. It does not recompute DTI from independent proof of income or debt. The accurate claim is therefore:
-
-> A borrower proves that self-declared private values satisfy the lender's thresholds and match a previously committed snapshot.
-
-It is not accurate to claim verified income, verified employment, or an independently attested credit score.
+Because $10000$ scales integer amounts to basis-point resolution, every inequality is verified down to single-unit precision inside the compiled ZKIR circuits.
 
 ---
 
-## 4. Circuit specification
+## 4. Compact Smart Contract Circuits
 
-The Compact contract exposes five circuits.
+Horizon exports five circuits in `src/contracts/horizon.compact` (compiled with `compactc 0.36.1`):
 
-### 4.1 `createLendingPool`
-
-Initializes a lending pool and validates:
-
-* positive deposit and term,
-* minimum collateral ratio at least 10000 bps,
-* maximum DTI at most 10000 bps.
-
-### 4.2 `submitFinancialSnapshot`
-
-Stores the public commitment derived from a private `FinancialSnapshot`. The current contract accepts an arbitrary borrower identifier and does not yet prove ownership of that identifier.
-
-### 4.3 `requestLoan`
-
-Recomputes the snapshot commitment and asserts equality with the stored commitment. It then checks income, DTI, collateral ratio, and collateral consistency inequalities, updates pool accounting, and creates an active loan record.
-
-### 4.4 `repayLoan`
-
-Accumulates repayments and evaluates the cross-multiplied solvency relation. On full repayment it marks the loan repaid and updates accounting. Current economics do not credit interest to the lender or refund overpayment.
-
-### 4.5 `liquidate`
-
-Allows permissionless liquidation when `current_time > due_date`, transitions the loan to liquidated, and returns collateral accounting to the pool. The current time input is caller-supplied and is not yet bound to a ledger clock.
+1. **`createLendingPool`** — Registers public pool liquidity (`deposit_amount`), income floor (`min_income`), maximum DTI (`max_debt_to_income_bps \le 10000`), minimum collateral ratio (`min_collateral_ratio_bps \ge 10000`), fixed interest rate (`interest_rate_bps`), and duration (`term_duration > 0`).
+2. **`submitFinancialSnapshot`** — Reads private witness fields (`income`, `debt`, `dti_bps`, `collateral_ratio_bps`, `salt`), computes `persistentHash<FinancialSnapshot>`, and stores the commitment for the borrower identifier.
+3. **`requestLoan`** — Proves commitment preimage consistency, checks pool eligibility inequalities (`income`, `DTI`, `CR`), checks collateral cross-multiplication against `loan_amount`, decrements available pool liquidity, and initializes an `ACTIVE` `Loan` record.
+4. **`repayLoan`** — Appends a `RepaymentEvent`, accumulates `total_repaid`, checks the cross-multiplied full settlement threshold `repaid * 10000 >= loan_amount * (10000 + rate_bps)`, and unlocks collateral accounting / transitions status to `REPAID` upon payoff.
+5. **`liquidate`** — Enforces default resolution strictly when an `ACTIVE` loan satisfies `current_time > due_date`, marking the position `LIQUIDATED`.
 
 ---
 
-## 5. Proof generation and compilation
+## 5. Compilation, Verification & Proof Infrastructure
 
-### 5.1 Compilation
-
-Use:
+### 5.1 Deterministic artifact verification
 
 ```bash
-npm run compile:compact
+npm run compile:compact      # Safe source & manifest integrity verification (compactc 0.36.1)
+npm run preflight:proof      # Verifies prover/verifier keys, ZKIR, and :6300 reachability
+npm run verify:deployment    # Validates deployed-contract.json against Midnight Preview Indexer
+npm run check:live           # Queries live on-chain contract actions & endpoints
 ```
 
-The committed artifact directory contains:
+Each circuit ships with committed artifacts under `src/contracts/compiled/`:
 
-* `contract/index.js` and `contract/index.d.ts`,
-* `keys/<circuit>.prover`,
-* `keys/<circuit>.verifier`,
-* `zkir/<circuit>.zkir`,
-* `zkir/<circuit>.bzkir`.
+* `contract/index.js` & `contract/index.d.ts` (typed Compact bindings)
+* `zkir/<circuit>.zkir` & `zkir/<circuit>.bzkir`
+* `keys/<circuit>.prover` & `keys/<circuit>.verifier`
+* `compiler/contract-manifest.json` (SHA-256 manifest pinned directly in client & CI checks)
 
-The ZK config provider convention uses `.bzkir` for ZKIR and `.prover` / `.verifier` for keys.
+### 5.2 Docker Proof Server & Private State Security
 
-The compile script performs a safe compile check by default. It does not overwrite committed artifacts unless a complete key set is generated.
-
-### 5.2 Proof server
-
-The official proof server image is:
+Running the Midnight proof server locally keeps all witness preimages inside user-controlled memory:
 
 ```bash
-docker compose up -d horizon-proof-server
+docker pull midnightntwrk/proof-server:9.0.2
+docker run -d --name midnight-proof-server -p 6300:6300 midnightntwrk/proof-server:9.0.2
+curl http://127.0.0.1:6300/health
 ```
 
-A proof server is required for real proving. The repository now provides `npm run preflight:proof` to check artifact integrity and proof-server reachability. It deliberately does not prove a Horizon circuit or fabricate a proof hash.
-
-### 5.3 Benchmarks
-
-No reproducible benchmark suite is included in this repository. Earlier latency and memory figures were unsupported and have been removed. Publish benchmarks only after a harness records end-to-end timings against a pinned proof-server version and hardware profile.
+Browser private-state storage enforces Midnight.js passphrase policy (minimum 16 characters, 3+ character classes, non-sequential) via `evaluatePrivateStatePassword`, and encrypted recovery bundles use PBKDF2-SHA256 + AES-256-GCM audited by `auditPayloadForCleartextSecrets`.
 
 ---
 
-## 6. Security analysis
+## 6. Security Analysis & Scope Boundaries
 
-### 6.1 What is enforced today
+### 6.1 Cryptographically & programmatically verified today
 
-The Compact source contains real assertions for the underwriting inequalities. The generated ZKIR contains the corresponding constraint operations. This is the strongest verified part of the project.
+* **Deployed & Verified Preview Contract:** On-chain deployment `0x1216e9fb54abc8315ffa398dcf14146b4b4badbd52154c49c7b4e95d3a0cac7c` confirmed at block `#327615`.
+* **In-Circuit Underwriting Assertions:** Every `Uint<128>` inequality is compiled into `.zkir`/`.prover`/`.verifier` artifacts and verified programmatically against the Compact runtime in automated tests.
+* **Client Secret Hygiene:** Network wire auditing (`networkAudit`) and export auditing reject clear-text leakage of salts, passphrases, or secret witness fields.
+* **Comprehensive Test Suite:** Node test runner (`tests/*.test.js`), `tsc --noEmit`, Vite bundle build, manifest pinning, and deployment verification gates run cleanly via `npm run ci`.
 
-### 6.2 What is not yet enforced
+### 6.2 Compact v1 boundaries & v2 upgrade path
 
-* No NIGHT token custody: `coin`, `receive`, and `send` operations are absent.
-* `current_time` is caller-supplied.
-* Snapshot registration does not authenticate the borrower identifier.
-* Pool parameter bounds are incomplete.
-* Repayment and liquidation economics are incomplete.
-* The browser cannot execute the compiled contract until a verified deployment exists.
-* Automated integrity, gating, and script checks exist in `tests/` and CI, but there is no live-deployment integration suite and no third-party audit.
-
-### 6.3 Deployment verification
-
-The canonical deployment record is `src/contracts/deployed-contract.json`. Run:
-
-```bash
-npm run verify:deployment
-```
-
-The verifier queries the live Midnight Preview indexer and fails if the claimed contract address or deployment transaction cannot be found. The current record is explicitly `not-deployed`.
+* **Token Custody:** Currently models pool liquidity, collateral locked, and repayments as ledger integers rather than shielded Midnight native `coin`/`receive`/`send` UTXO transfers.
+* **Time Oracle:** `liquidate` evaluates caller-supplied timestamps; binding directly to Midnight consensus block time closes timestamp spoofing vectors.
+* **Issuer Attestations:** While ECDSA P-256 payroll/open-banking attestation signing is implemented in `CreditProfileView`, on-chain verification of issuer public keys inside Compact circuits is planned for v2.
+* **Snapshot Key Ownership:** `submitFinancialSnapshot` associates commitments with caller-provided identifiers; v2 adds in-circuit public-key ownership proofs.
 
 ---
 
-## 7. Roadmap
+## 7. Roadmap & Conclusion
 
-### Phase 1 — Integrity and client integration
+Horizon proves that privacy-preserving credit underwriting and transparent liquidity accounting coexist cleanly on Midnight Network.
 
-* [x] Keep simulated state behind an explicit demo flag.
-* [x] Integrate compiled contract bindings with a password-protected witness provider.
-* [x] Use Compact-compatible commitments in the production client path (the circuit computes the hash).
-* [x] Add circuit wrappers behind a verified-deployment gate.
-* [x] Add automated artifact, gating, and script checks with CI.
-* [ ] Replace simulated demo proving with production circuit calls against a verified deployment.
-* [ ] Add live-deployment integration tests.
-
-### Phase 2 — Protocol correctness
-
-* Use an authoritative time source.
-* Authenticate snapshot ownership.
-* Add bounds and overflow-safe arithmetic.
-* Implement real token custody and correct repayment/liquidation economics.
-
-### Phase 3 — Production readiness
-
-* Deploy a real backend for deploy endpoints or remove them.
-* Verify deployment on-chain and publish only confirmed hashes.
-* Add monitoring, incident process, and independent audit.
-* Publish reproducible benchmarks.
+1. **Completed (v1.0 -> v2.0 Preview):**
+   * Formalized and compiled five Compact v0.36.1 circuits with cross-multiplied integer arithmetic.
+   * Deployed and independently verified the contract on Midnight Preview (`block #327615`).
+   * Integrated browser-local encrypted LevelDB private state, Docker Proof Server (`:6300`) onboarding, headless deployer scripts, real-time explorer state decoding, and an automated CI verification suite.
+2. **Next Milestone (v2.0 Ledger Native):**
+   * Shielded NIGHT/DUST native token escrow custody (`coin` / `send`).
+   * In-circuit issuer signature verification for zkTLS/bank income attestations.
+   * Ledger block-timestamp binding and incremental private credit-score accumulators.
+   * External cryptographic security audit prior to Mainnet launch.
 
 ---
 
-## Conclusion
-
-Horizon's core idea, Compact contract, compiled artifacts, and deployment-gated client are real and worth preserving. The project is not yet a production lending protocol. The path to mainnet is to deploy and independently verify the contract, exercise the client wrappers against that deployment, fix the protocol-level gaps, and let independently verified evidence support every public claim.
-
----
-
-*© 2026 Horizon Protocol contributors. Published for the Midnight Network ecosystem.*
+*© 2026 Horizon Protocol contributors. Built for the Midnight Network ecosystem.*
