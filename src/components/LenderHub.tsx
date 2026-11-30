@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { LendingPool } from '../types/horizon';
 import { formatNight, formatBps } from '../services/formatters';
+import { sortPoolsByMetric } from '../services/poolFiltering';
 import { classifyPoolRiskTier } from '../services/loanMath';
 
 interface LenderHubProps {
@@ -102,12 +103,14 @@ export const LenderHub: React.FC<LenderHubProps> = ({
       if (tierFilter === 'ALL') return true;
       return classifyPoolRiskTier(p).label === tierFilter;
     });
-    return [...filtered].sort((a, b) => {
-      if (sortBy === 'apr_asc') return a.interest_rate_bps - b.interest_rate_bps;
-      if (sortBy === 'apr_desc') return b.interest_rate_bps - a.interest_rate_bps;
-      if (sortBy === 'min_income') return a.min_income < b.min_income ? -1 : a.min_income > b.min_income ? 1 : 0;
-      return b.pool_liquidity > a.pool_liquidity ? 1 : b.pool_liquidity < a.pool_liquidity ? -1 : 0;
-    });
+    if (sortBy === 'min_income') {
+      return [...filtered].sort((a, b) =>
+        a.min_income < b.min_income ? -1 : a.min_income > b.min_income ? 1 : 0
+      );
+    }
+    const metric =
+      sortBy === 'apr_asc' ? 'apr-asc' : sortBy === 'apr_desc' ? 'apr-desc' : 'liquidity';
+    return sortPoolsByMetric(filtered, metric);
   }, [pools, tierFilter, sortBy]);
 
   return (
