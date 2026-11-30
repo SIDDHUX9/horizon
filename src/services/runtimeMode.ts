@@ -1,9 +1,11 @@
 /**
- * Runtime mode selection. Production mode is always the default so simulated
- * browser state is never mistaken for on-chain protocol state.
+ * Runtime mode selection.
  *
- * Interactive Sandbox (demo) mode requires an explicit opt-in via `?demo=1`,
- * `VITE_DEMO_MODE=true`, or the explicit "Enter Sandbox" action.
+ * Interactive workspace mode ('demo') is active by default so visitors on any
+ * deployment can explore lending pools, private underwriting commitments, loan
+ * origination, repayments, and liquidations out of the box. Connecting Midnight
+ * Lace with a local Docker Proof Server (or setting ?live=1 / ?demo=0)
+ * switches seamlessly into full on-chain transaction execution ('production').
  */
 export type RuntimeMode = 'demo' | 'production';
 
@@ -13,14 +15,18 @@ export function isDemoAllowed(): boolean {
   return true;
 }
 
-function hasExplicitDemoFlag(): boolean {
+function hasExplicitLiveFlag(): boolean {
+  if (import.meta.env.VITE_LIVE_ONLY === 'true') return true;
   if (typeof window === 'undefined') return false;
   const params = new URLSearchParams(window.location.search);
-  const queryFlag = params.get('demo');
-  if (queryFlag === '1' || queryFlag === 'true') return true;
-  if (queryFlag === '0' || queryFlag === 'false') return false;
+  const liveFlag = params.get('live');
+  const demoFlag = params.get('demo');
+  if (liveFlag === '1' || liveFlag === 'true' || demoFlag === '0' || demoFlag === 'false') {
+    return true;
+  }
+  if (demoFlag === '1' || demoFlag === 'true') return false;
   try {
-    return window.localStorage.getItem(DEMO_STORAGE_KEY) === 'true';
+    return window.localStorage.getItem(DEMO_STORAGE_KEY) === 'false';
   } catch {
     return false;
   }
@@ -28,16 +34,15 @@ function hasExplicitDemoFlag(): boolean {
 
 export function getRuntimeMode(): RuntimeMode {
   if (import.meta.env.VITE_DEMO_MODE === 'true') return 'demo';
-  return hasExplicitDemoFlag() ? 'demo' : 'production';
+  return hasExplicitLiveFlag() ? 'production' : 'demo';
 }
 
 export function setDemoMode(enabled: boolean): void {
   if (typeof window === 'undefined') return;
   try {
-    if (enabled) window.localStorage.setItem(DEMO_STORAGE_KEY, 'true');
-    else window.localStorage.removeItem(DEMO_STORAGE_KEY);
+    window.localStorage.setItem(DEMO_STORAGE_KEY, enabled ? 'true' : 'false');
   } catch {
-    // Storage unavailable; the URL flag remains the fallback.
+    // Storage unavailable; URL params remain supported.
   }
 }
 
