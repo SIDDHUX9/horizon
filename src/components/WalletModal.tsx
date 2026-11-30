@@ -81,7 +81,9 @@ export const WalletModal: React.FC<WalletModalProps> = ({
       <div className="bg-white border border-[#eaeae5] rounded-3xl max-w-lg w-full p-6 sm:p-8 text-[#11161a] shadow-2xl relative max-h-[90vh] overflow-y-auto">
         {/* Close Button */}
         <button
+          type="button"
           onClick={onClose}
+          aria-label="Close wallet dialog"
           className="absolute top-5 right-5 p-2 rounded-full text-[#707e8c] hover:text-[#11161a] hover:bg-[#f5f5f0] transition"
         >
           <X className="w-5 h-5" />

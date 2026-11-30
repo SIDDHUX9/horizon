@@ -23,6 +23,7 @@ import {
 import type { RuntimeMode } from '../services/runtimeMode';
 import { SNAPSHOT_SCHEMA_VERSION } from '../services/privateStateExport';
 import { validateAttestationEnvelopeShape } from '../services/creditAttestationSchema';
+import { auditPayloadForCleartextSecrets } from '../services/snapshotPrivacyAudit';
 
 interface CreditProfileViewProps {
   loans: Loan[];
@@ -115,6 +116,10 @@ export const CreditProfileView: React.FC<CreditProfileViewProps> = ({
         attestation: envelopeJson ? JSON.parse(envelopeJson) : null,
       };
       const encrypted = await encryptPrivateBackup(payload, backupPassword);
+      const privacyAudit = auditPayloadForCleartextSecrets(encrypted, [backupPassword]);
+      if (!privacyAudit.safe) {
+        throw new Error(privacyAudit.reason);
+      }
       setBackupBundle(encrypted);
       setBackupStatus({
         ok: true,

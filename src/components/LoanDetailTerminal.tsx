@@ -22,6 +22,7 @@ import {
   calculateTotalDue,
 } from '../services/loanMath';
 import { buildRepaymentSchedule } from '../services/loanAmortization';
+import { summarizeRepaymentHistory } from '../services/repaymentHistorySummary';
 
 interface LoanDetailTerminalProps {
   loans: Loan[];
@@ -222,6 +223,7 @@ export const LoanDetailTerminal: React.FC<LoanDetailTerminalProps> = ({
               );
               const loanRepayments = repayments.filter((r) => r.loan_id === loan.loan_id);
               const isExpanded = expandedHistoryId === loan.loan_id;
+              const repaymentSummary = summarizeRepaymentHistory(loanRepayments, loan.due_date);
               const isExpired = currentTime > loan.due_date && loan.status === LoanStatus.ACTIVE;
               const dueDateObj = new Date(Number(loan.due_date) * 1000);
               const trancheSchedule = buildRepaymentSchedule({
@@ -388,7 +390,14 @@ export const LoanDetailTerminal: React.FC<LoanDetailTerminalProps> = ({
 
                   {isExpanded && (
                     <div className="p-4 rounded-2xl bg-[#f8f8f6] border border-[#eaeae5] space-y-2 text-xs font-mono">
-                      <div className="font-sans font-bold text-[#11161a]">Repayment History</div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-sans font-bold text-[#11161a]">Repayment History</div>
+                        {repaymentSummary.count > 0 && (
+                          <div className="text-[11px] text-[#525f6c]">
+                            Avg installment: <strong className="text-[#11161a]">{formatNight(repaymentSummary.averageInstallment)}</strong>
+                          </div>
+                        )}
+                      </div>
                       {loanRepayments.length === 0 ? (
                         <div className="text-[#707e8c] font-sans">No repayments recorded for this loan yet.</div>
                       ) : (

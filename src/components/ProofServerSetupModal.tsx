@@ -50,7 +50,12 @@ export const ProofServerSetupModal: React.FC<ProofServerSetupModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     void probeServer();
-  }, [isOpen]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 

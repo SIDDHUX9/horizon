@@ -11,6 +11,7 @@ import compactSource from '../contracts/horizon.compact?raw';
 import dtsSource from '../contracts/compiled/contract/index.d.ts?raw';
 import manifestRaw from '../contracts/compiled/compiler/contract-manifest.json?raw';
 import { estimateCircuitProofProfile, parseZkirMetrics } from '../services/circuitGasEstimate';
+import { getHorizonCircuitMeta } from '../services/circuitSelectorMeta';
 import createLendingPoolZkir from '../contracts/compiled/zkir/createLendingPool.zkir?raw';
 import submitFinancialSnapshotZkir from '../contracts/compiled/zkir/submitFinancialSnapshot.zkir?raw';
 import requestLoanZkir from '../contracts/compiled/zkir/requestLoan.zkir?raw';
@@ -44,6 +45,8 @@ export const ContractCodeViewer: React.FC = () => {
       return { compilerVersion: '0.36.1', languageVersion: '0.28.0', runtimeVersion: '0.21.0' };
     }
   }, []);
+
+  const circuitMeta = useMemo(() => getHorizonCircuitMeta(selectedCircuit), [selectedCircuit]);
 
   const zkirStats = useMemo(() => {
     try {
@@ -196,12 +199,24 @@ export const ContractCodeViewer: React.FC = () => {
             </div>
             {zkirStats && (
               <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-[#525f6c]">
+                {circuitMeta && (
+                  <span>Role: <strong className="text-[#11161a]">{circuitMeta.role}</strong></span>
+                )}
                 <span>Instructions: <strong className="text-[#11161a]">{zkirStats.instructionCount}</strong></span>
                 <span>Assertions: <strong className="text-emerald-700">{zkirStats.assertCount}</strong></span>
                 <span>Private Inputs: <strong className="text-purple-700">{zkirStats.privateInputCount}</strong></span>
                 <span>Tier: <strong className="text-[#11161a]">{zkirStats.complexityTier}</strong> (~{zkirStats.estimatedProofSeconds}s)</span>
               </div>
             )}
+          </div>
+        )}
+
+        {activeTab === 'zkir' && circuitMeta && (
+          <div className="px-4 sm:px-6 py-2 bg-[#fbfbf9] border-b border-[#eaeae5] text-[11px] text-[#525f6c] flex flex-wrap items-center justify-between gap-2">
+            <span>{circuitMeta.summary}</span>
+            <span className="font-mono text-[#707e8c]">
+              Writes: {circuitMeta.ledgerTargets.join(', ')}
+            </span>
           </div>
         )}
 

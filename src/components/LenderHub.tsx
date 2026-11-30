@@ -14,6 +14,7 @@ import { LendingPool } from '../types/horizon';
 import { formatNight, formatBps } from '../services/formatters';
 import { sortPoolsByMetric } from '../services/poolFiltering';
 import { classifyPoolRiskTier } from '../services/loanMath';
+import { estimatePoolYieldProjection } from '../services/lenderYieldEstimator';
 
 interface LenderHubProps {
   pools: LendingPool[];
@@ -254,6 +255,12 @@ export const LenderHub: React.FC<LenderHubProps> = ({
                   ? Number((pool.total_lent * 10000n) / pool.total_deposited) / 100
                   : 0;
               const tier = classifyPoolRiskTier(pool);
+              const yieldProjection = estimatePoolYieldProjection({
+                totalDeposited: pool.total_deposited,
+                totalLent: pool.total_lent,
+                interestRateBps: pool.interest_rate_bps,
+                termDurationSeconds: pool.term_duration,
+              });
               const tierClass =
                 tier.tone === 'emerald'
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -333,7 +340,7 @@ export const LenderHub: React.FC<LenderHubProps> = ({
                     {/* Utilization Bar */}
                     <div className="space-y-1.5 font-mono text-xs">
                       <div className="flex justify-between text-[11px] text-[#707e8c]">
-                        <span>Utilization</span>
+                        <span>Utilization (Eff. {yieldProjection.effectiveApyPct}% APY)</span>
                         <span>{utilization.toFixed(1)}%</span>
                       </div>
                       <div className="w-full bg-[#f0f0eb] rounded-full h-2 overflow-hidden border border-[#eaeae5]">
@@ -363,7 +370,12 @@ export const LenderHub: React.FC<LenderHubProps> = ({
 
       {/* Modal: Deploy Lending Pool */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Deploy new lending pool"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        >
           <div className="p-8 rounded-3xl bg-white border border-[#eaeae5] max-w-xl w-full space-y-6 shadow-2xl relative">
             <div className="flex items-center justify-between border-b border-[#eaeae5] pb-4">
               <div>
@@ -371,6 +383,8 @@ export const LenderHub: React.FC<LenderHubProps> = ({
                 <p className="text-xs text-[#525f6c]">Deposit NIGHT and configure risk underwriting rules</p>
               </div>
               <button
+                type="button"
+                aria-label="Close deploy pool modal"
                 onClick={() => setShowModal(false)}
                 className="p-1.5 rounded-lg hover:bg-[#f5f5f0] text-[#707e8c] hover:text-[#11161a] transition"
               >
