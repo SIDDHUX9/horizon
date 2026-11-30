@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
-import { KeyRound, Lock, X } from 'lucide-react';
+import React, { useEffect, useMemo } from 'react';
+import { CheckCircle2, KeyRound, Lock, X } from 'lucide-react';
+import { evaluatePrivateStatePassword } from '../services/passwordPolicy';
 
 interface PrivateStatePasswordModalProps {
   isOpen: boolean;
@@ -35,6 +36,8 @@ export const PrivateStatePasswordModal: React.FC<PrivateStatePasswordModalProps>
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, isUnlocking, onCancel]);
+
+  const policy = useMemo(() => evaluatePrivateStatePassword(password), [password]);
 
   if (!isOpen) return null;
 
@@ -99,6 +102,23 @@ export const PrivateStatePasswordModal: React.FC<PrivateStatePasswordModalProps>
           current session and is never sent to a server, API, or log.
         </p>
 
+        {password.length > 0 && (
+          <div className="mt-3 rounded-xl border border-[#eaeae5] bg-[#f8f8f6] p-3 space-y-1 text-[11px]">
+            {policy.checks.map((rule) => (
+              <div key={rule.id} className="flex items-center gap-1.5">
+                <CheckCircle2
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    rule.passed ? 'text-emerald-600' : 'text-[#9ca3af]'
+                  }`}
+                />
+                <span className={rule.passed ? 'text-emerald-900 font-medium' : 'text-[#525f6c]'}>
+                  {rule.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
         {errorMessage && (
           <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
             {errorMessage}
@@ -107,7 +127,7 @@ export const PrivateStatePasswordModal: React.FC<PrivateStatePasswordModalProps>
 
         <button
           type="submit"
-          disabled={isUnlocking || password.length === 0}
+          disabled={isUnlocking || !policy.valid}
           className="mt-6 w-full rounded-full bg-[#11161a] py-3 text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-40"
         >
           {isUnlocking ? 'Attaching verified contract client…' : 'Unlock and connect'}
