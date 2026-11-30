@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Loan, LoanStatus } from '../types/horizon';
 import { formatNight, formatBps } from '../services/formatters';
+import { computeLoanHealthFactor } from '../services/healthMetrics';
 import { calculateTermElapsedPct } from '../services/loanMath';
 
 interface LiquidationTerminalProps {
@@ -137,6 +138,7 @@ export const LiquidationTerminal: React.FC<LiquidationTerminalProps> = ({
               const isPastDue = currentTime > loan.due_date;
               const remainingSeconds = Number(loan.due_date - currentTime);
               const elapsedPct = calculateTermElapsedPct(loan.start_time, loan.due_date, currentTime);
+              const health = computeLoanHealthFactor(loan, currentTime);
               const dueDateObj = new Date(Number(loan.due_date) * 1000);
 
               return (
@@ -169,6 +171,9 @@ export const LiquidationTerminal: React.FC<LiquidationTerminalProps> = ({
                       </span>
                       <span className="text-xs text-[#11161a] font-bold">
                         Loan {loan.loan_id.slice(0, 16)}...
+                      </span>
+                      <span className="text-[10px] font-mono text-[#525f6c] bg-[#f8f8f6] border border-[#eaeae5] px-2 py-0.5 rounded-full">
+                        CR Coverage: {health.ratioPct.toFixed(0)}% ({health.status})
                       </span>
                     </div>
 
